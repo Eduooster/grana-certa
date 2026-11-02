@@ -1,6 +1,6 @@
 package com.granacerta.modules.category.domain.entity;
 
-import com.granacerta.modules.category.application.usecase.CreateCategoryCommand;
+import com.granacerta.modules.category.application.command.CreateCategoryCommand;
 import com.granacerta.modules.category.domain.enums.CategorySource;
 import com.granacerta.modules.category.domain.enums.CategoryStatus;
 import com.granacerta.modules.category.domain.enums.CategoryType;
@@ -28,9 +28,12 @@ public class Category {
 
         Category category = new Category();
         category.userId = command.userId();
-        category.parentCategoryId = command.parentCategoryId();
+        if (command.parentCategoryId() != null) {
+            category.parentCategoryId = command.parentCategoryId();
+        }
         category.name = command.name();
         category.type = command.type();
+        category.categorySource = CategorySource.MANUAL;
         category.status = CategoryStatus.ACTIVE;
 
         return category;
@@ -136,6 +139,8 @@ public class Category {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+
 
     @Override
     public boolean equals(Object o) {

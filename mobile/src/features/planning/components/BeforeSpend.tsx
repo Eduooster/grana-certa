@@ -7,6 +7,7 @@ import { SimulationResultCard } from './SimulationResultCard';
 import { UpcomingTransactions } from './UpcomingTransactions';
 import { Feather } from '@expo/vector-icons';
 
+import { colors } from '@/constants/colors';
 export function BeforeSpend() {
   const router = useRouter();
 
@@ -42,15 +43,15 @@ export function BeforeSpend() {
     <View className="w-full">
       <View className="mb-4 mt-1">
         <View className="mb-1.5 flex-row items-center">
-          <View className="mr-2 h-8 w-8 items-center justify-center rounded-xl bg-violet-100">
-            <Feather name="activity" size={16} color="#7650D8" strokeWidth={1.8} />
+          <View className="mr-2 h-8 w-8 items-center justify-center rounded-xl bg-appBorder">
+            <Feather name="activity" size={16} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text className="text-[19px] font-bold tracking-tight text-slate-900">
+          <Text className="text-[19px] font-bold tracking-tight text-textPrimary">
             Antes de gastar
           </Text>
         </View>
 
-        <Text className="mt-1 text-sm leading-5 text-slate-500">
+        <Text className="mt-1 text-sm leading-5 text-textSecondary">
           Simule uma despesa e veja o impacto no orçamento antes de decidir.
         </Text>
       </View>
@@ -59,7 +60,7 @@ export function BeforeSpend() {
 
       {result && <SimulationResultCard result={result} onViewDetails={handleViewDetails} />}
 
-      <UpcomingTransactions transactions={upcomingTransactions} />
+     
     </View>
   );
 }

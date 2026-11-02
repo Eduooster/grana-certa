@@ -2,6 +2,7 @@ import { View, Text, Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 
+import { colors } from '@/constants/colors';
 type HomeHeaderType = {
   userName: string;
   isSynced: boolean;
@@ -25,20 +26,20 @@ export function HomeHeader({ data }: HomeHeaderProps) {
   return (
     <View className="mb-6 w-full flex-row items-center justify-between">
       {/* Perfil */}
-      <View className="h-11 w-11 items-center justify-center rounded-full bg-violet-100">
-        <Text className="text-base font-bold text-violet-700">
+      <View className="h-11 w-11 items-center justify-center rounded-full bg-appBorder">
+        <Text className="text-base font-bold text-appPrimary">
           {getInitials(data.userName)}
         </Text>
       </View>
 
       {/* Informações */}
       <View className="ml-3 flex-1">
-        <Text className="text-sm text-slate-500">
+        <Text className="text-sm text-textSecondary">
           Bem-vindo de volta
         </Text>
 
         <Text
-          className="mt-0.5 text-2xl font-bold text-slate-900"
+          className="mt-0.5 text-2xl font-bold text-textPrimary"
           numberOfLines={1}
         >
           {data.userName}
@@ -47,13 +48,13 @@ export function HomeHeader({ data }: HomeHeaderProps) {
 
       {/* Notificações */}
       <Pressable
-        className="h-11 w-11 items-center justify-center rounded-full border border-slate-100 bg-white"
+        className="h-11 w-11 items-center justify-center rounded-full border border-appBorder bg-appSurface"
         hitSlop={8}
       >
         <Feather
           name="bell"
           size={22}
-          color="#475569"
+          color={colors.textSecondary}
           strokeWidth={1.7}
         />
       </Pressable>

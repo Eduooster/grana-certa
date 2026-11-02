@@ -17,7 +17,6 @@ export type Transaction = {
   iconColor: string;
 };
 
-// Dados de exemplo baseados na imagem
 const TRANSACTIONS: Transaction[] = [
   {
     id: "1",
@@ -27,7 +26,7 @@ const TRANSACTIONS: Transaction[] = [
     amount: 4200,
     type: "income",
     icon: "briefcase",
-    iconBg: "#FEF2F2", // bg-green-50
+    iconBg: colors.background, // Fundo semântico neutro
     iconColor: colors.success,
   },
   {
@@ -38,7 +37,7 @@ const TRANSACTIONS: Transaction[] = [
     amount: 186.40,
     type: "expense",
     icon: "shopping-cart",
-    iconBg: "#FEF2F2", // bg-red-50
+    iconBg: colors.background, // Fundo semântico neutro
     iconColor: colors.danger,
   },
   {
@@ -49,7 +48,7 @@ const TRANSACTIONS: Transaction[] = [
     amount: 55.90,
     type: "expense",
     icon: "play-circle",
-    iconBg: "#EEF2FF", // bg-indigo-50
+    iconBg: colors.background, // bg-appBackground
     iconColor: colors.primary,
   },
 ];
@@ -65,11 +64,11 @@ export function RecentTransactions() {
   return (
     <View className="mb-8">
       <View className="mb-4 flex-row items-center justify-between px-1">
-        <Text className="text-xl font-bold" style={{ color: "#1F2937" }}>
+        <Text className="text-xl font-bold" style={{ color: colors.text }}>
           Últimas transações
         </Text>
         <Pressable hitSlop={12}>
-          <Text className="text-sm font-bold" style={{ color: colors.secondary }}>
+          <Text className="text-sm font-bold" style={{ color: colors.primary }}>
             Ver todas
           </Text>
         </Pressable>
@@ -77,7 +76,7 @@ export function RecentTransactions() {
 
       <View 
         className="overflow-hidden rounded-[24px]"
-        style={[{ backgroundColor: "#FFFFFF" }, cardShadow]}
+        style={[{ backgroundColor: colors.surface }, cardShadow]}
       >
         {TRANSACTIONS.map((transaction, index) => {
           const isLast = index === TRANSACTIONS.length - 1;
@@ -86,7 +85,7 @@ export function RecentTransactions() {
             <View 
               key={transaction.id}
               className={`flex-row items-center p-5 ${!isLast ? "border-b" : ""}`}
-              style={{ borderColor: "#F3F4F6" }}
+              style={{ borderColor: colors.border }}
             >
               <View 
                 className="mr-4 h-12 w-12 items-center justify-center rounded-2xl"
@@ -96,17 +95,17 @@ export function RecentTransactions() {
               </View>
 
               <View className="flex-1 justify-center">
-                <Text className="text-base font-bold" style={{ color: "#1F2937" }}>
+                <Text className="text-base font-bold" style={{ color: colors.text }}>
                   {transaction.title}
                 </Text>
-                <Text className="mt-1 text-xs font-medium" style={{ color: "#6B7280" }}>
+                <Text className="mt-1 text-xs font-medium" style={{ color: colors.textSecondary }}>
                   {transaction.category} • {transaction.date}
                 </Text>
               </View>
 
               <Text 
                 className="text-base font-extrabold"
-                style={{ color: transaction.type === "income" ? colors.success : "#1F2937" }}
+                style={{ color: transaction.type === "income" ? colors.success : colors.text }}
               >
                 {transaction.type === "income" ? "+" : "-"}
                 {formatCurrency(transaction.amount)}

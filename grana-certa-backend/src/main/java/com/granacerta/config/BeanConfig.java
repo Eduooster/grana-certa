@@ -6,30 +6,17 @@ import com.granacerta.modules.authentication.application.usecase.LoginUseCase;
 import com.granacerta.modules.authentication.application.usecase.RegisterUserLocalUseCase;
 import com.granacerta.modules.authentication.domain.repository.UserCredentialRepository;
 import com.granacerta.modules.category.application.usecase.CreateCategoryUseCase;
+import com.granacerta.modules.category.application.usecase.ListCategoriesUseCase;
 import com.granacerta.modules.category.application.usecase.ResolveTransactionCategoryUseCase;
-import com.granacerta.modules.category.domain.TransactionCategoryClassifier;
+import com.granacerta.modules.category.application.services.TransactionCategoryClassifier;
 import com.granacerta.modules.category.domain.repository.CategoryRepository;
+import com.granacerta.modules.dashboard.application.gateway.DashboardQueryGateway;
+import com.granacerta.modules.dashboard.application.usecase.GetDashboardUseCase;
 import com.granacerta.modules.financialAccount.application.usecase.CreateFinancialAccountUseCase;
+import com.granacerta.modules.financialAccount.application.usecase.ListFinancialAccountsUserUseCase;
 import com.granacerta.modules.financialAccount.domain.repository.FinancialAccountRepository;
-import com.granacerta.modules.financialConnection.application.gateway.FinancialAccountProviderGateway;
-import com.granacerta.modules.financialConnection.application.gateway.FinancialConnectionProviderGateway;
-import com.granacerta.modules.financialConnection.application.gateway.FinancialTransactionProviderGateway;
-import com.granacerta.modules.financialConnection.application.service.FinancialConnectionApplicationService;
-import com.granacerta.modules.financialConnection.application.usecase.CreateFinancialConnectionUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.GenerateConnectionTokenUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.HandleFinancialConnectionUpdateUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportCreditCardInvoicesUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportFinancialAccountsUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportTransactionsUseCase;
 
-import com.granacerta.modules.financialConnection.application.usecase.Process.ProcessFinancialConnectionCreatedUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.Process.ProcessTransactionCreatedUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.SyncConnection.SynchronizeFinancialConnectionUseCase;
-import com.granacerta.modules.financialConnection.application.usecase.SyncConnection.SynchronizePartiallyUpdatedProducts;
-import com.granacerta.modules.financialConnection.application.usecase.SyncConnection.UpdateConnectionStatusUseCase;
-import com.granacerta.modules.financialConnection.domain.repository.FinancialConnectionRepository;
 
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.webhook.dispatcher.ItemStatusDispatcher;
 import com.granacerta.modules.financialInstitution.application.usecase.CreateFinancialInstitutionUseCase;
 import com.granacerta.modules.financialInstitution.domain.repository.FinancialInstitutionRepository;
 import com.granacerta.modules.financialProfile.application.usecase.CreateFinancialProfileUseCase;
@@ -37,20 +24,36 @@ import com.granacerta.modules.financialProfile.application.usecase.DeleteFinanci
 import com.granacerta.modules.financialProfile.application.usecase.GetFinancialProfileUseCase;
 import com.granacerta.modules.financialProfile.application.usecase.UpdateFinancialProfileUseCase;
 import com.granacerta.modules.financialProfile.domain.repository.FinancialProfileRepository;
-import com.granacerta.modules.invoice.application.usecase.CreateInvoiceUseCase;
+import com.granacerta.modules.goal.application.usecase.CreateGoalUseCase;
+import com.granacerta.modules.goal.application.usecase.GetGoalProgressUseCase;
+import com.granacerta.modules.goal.domain.repository.GoalRepository;
+import com.granacerta.modules.invoice.application.usecase.*;
 import com.granacerta.modules.invoice.domain.repository.InvoiceRepository;
 import com.granacerta.modules.invoice.domain.resolve.InvoiceResolver;
-import com.granacerta.modules.recurrence.application.usecase.CreateRecurrenceUseCase;
+import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceUseCase;
+import com.granacerta.modules.recurrence.application.usecase.cancel.CancelRecurrenceUseCase;
+import com.granacerta.modules.recurrence.application.usecase.list.ListAllRecurrencesUseCase;
+import com.granacerta.modules.recurrence.application.usecase.process.ProcessDueRecurrencesUseCase;
+import com.granacerta.modules.recurrence.application.usecase.process.ProcessSingleRecurrenceUseCase;
+import com.granacerta.modules.recurrence.domain.entity.Recurrence;
 import com.granacerta.modules.recurrence.domain.repository.RecurrenceRepository;
-import com.granacerta.modules.transaction.application.usecase.*;
+import com.granacerta.modules.transaction.application.usecase.create.CreateTransactionUseCase;
+import com.granacerta.modules.transaction.application.usecase.update.UpdateTransactionUseCase;
+import com.granacerta.modules.transaction.application.usecase.delete.DeleteTransactionUseCase;
+import com.granacerta.modules.transaction.application.usecase.get.GetTransactionUseCase;
+import com.granacerta.modules.transaction.application.usecase.list.GetTransactionsUseCase;
+import com.granacerta.modules.transaction.application.usecase.confirm.ConfirmPendingTransactionUseCase;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
 import com.granacerta.modules.transaction.orchestrator.CreateTransactionOrchestrator;
 import com.granacerta.modules.transfer.application.usecase.CreateTransferUseCase;
+import com.granacerta.modules.transfer.application.usecase.DeleteTransferUseCase;
 import com.granacerta.modules.transfer.application.usecase.UpdateTransferUseCase;
 import com.granacerta.modules.transfer.domain.repository.TransferRepository;
+import com.granacerta.modules.transfer.infra.persistence.repository.TransferJpaRepository;
 import com.granacerta.modules.user.domain.repository.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.annotation.Transactional;
 
 @Configuration
 public class BeanConfig {
@@ -102,23 +105,9 @@ public class BeanConfig {
         ) {
             return new CreateFinancialInstitutionUseCase(financialInstitutionRepository);
         }
-
-
         @Bean
-        public CreateFinancialConnectionUseCase createFinancialConnectionUseCase(
-                FinancialConnectionRepository financialConnectionRepository,
-                FinancialInstitutionRepository financialInstitutionRepository,
-                FinancialConnectionProviderGateway
-                 financialConnectionProviderGateway
-        ) {
-            return new CreateFinancialConnectionUseCase(
-                    financialConnectionRepository,
-                    financialInstitutionRepository,financialConnectionProviderGateway
-            );
-        }
-        @Bean
-        public CreateTransactionUseCase createTransactionUseCase(FinancialAccountRepository financialAccountRepository, CategoryRepository categoryRepository, TransactionRepository transactionRepository,InvoiceResolver invoiceResolver) {
-        return new CreateTransactionUseCase(financialAccountRepository,categoryRepository,transactionRepository,invoiceResolver  );
+        public CreateTransactionUseCase createTransactionUseCase(FinancialAccountRepository financialAccountRepository, CategoryRepository categoryRepository, TransactionRepository transactionRepository,InvoiceResolver invoiceResolver, InvoiceRepository invoiceRepository) {
+        return new CreateTransactionUseCase(financialAccountRepository,categoryRepository,transactionRepository,invoiceResolver,invoiceRepository  );
         }
         @Bean
         public GetTransactionsUseCase getTransactionsUseCas (TransactionRepository transactionRepository) {
@@ -136,8 +125,8 @@ public class BeanConfig {
         return new UpdateTransactionUseCase(transactionRepository,categoryRepository);
         }
         @Bean
-        public DeleteTransactionUseCase deleteTransactionUseCase (TransactionRepository transactionRepository) {
-            return new DeleteTransactionUseCase(transactionRepository);
+        public DeleteTransactionUseCase deleteTransactionUseCase (TransactionRepository transactionRepository,FinancialAccountRepository financialAccountRepository,InvoiceRepository invoiceRepository) {
+            return new DeleteTransactionUseCase(transactionRepository,financialAccountRepository,invoiceRepository  );
         }
         @Bean
         public CreateTransferUseCase createTranferUseCase (TransferRepository transferRepository,
@@ -168,11 +157,16 @@ public class BeanConfig {
     @Bean
     public CreateTransactionOrchestrator createTransactionOrchestrator(
             CreateTransactionUseCase createTransactionUseCase,
-            CreateRecurrenceUseCase createRecurrenceUseCase
+            CreateRecurrenceUseCase createRecurrenceUseCase,
+            RecurrenceRepository recurrenceRepository,
+            TransactionRepository transactionRepository ,
+            FinancialAccountRepository financialAccountRepository
     ) {
         return new CreateTransactionOrchestrator(
                 createTransactionUseCase,
-                createRecurrenceUseCase
+                createRecurrenceUseCase,
+                recurrenceRepository,
+                transactionRepository,financialAccountRepository
         );
     }
 
@@ -181,59 +175,20 @@ public class BeanConfig {
 public InvoiceResolver invoiceResolver(InvoiceRepository invoiceRepository) {
         return new InvoiceResolver(invoiceRepository);
     }
-    @Bean
-    public CreateInvoiceUseCase createInvoiceUseCase ( FinancialAccountRepository financialAccountRepository ,InvoiceRepository invoiceRepository) {
-
-        return new CreateInvoiceUseCase(financialAccountRepository,invoiceRepository    );
-    }
-
 
     @Bean
-    public ImportFinancialAccountsUseCase importFinancialAccountsUseCase (
-            FinancialConnectionRepository financialConnectionRepository,
-            FinancialAccountRepository financialAccountRepository   ,
-
-            FinancialAccountProviderGateway financialAccountProviderGateway,
-            ImportCreditCardInvoicesUseCase importCreditCardInvoicesUseCase
-
-
-    ){
-        return new ImportFinancialAccountsUseCase(
-                financialConnectionRepository,financialAccountRepository,financialAccountProviderGateway,importCreditCardInvoicesUseCase
-        );
+    public CloseDueInvoicesUseCase closeInvoiceUseCase(InvoiceRepository invoiceRepository) {
+        return new CloseDueInvoicesUseCase(invoiceRepository);
     }
 
     @Bean
-    
-    public ImportCreditCardInvoicesUseCase importCreditCardInvoicesUseCase (
-            FinancialAccountRepository financialAccountRepository,
-            FinancialAccountProviderGateway financialAccountProviderGateway,
-            InvoiceRepository invoiceRepository,FinancialConnectionRepository financialConnectionRepository
-
-    ){
-        return new ImportCreditCardInvoicesUseCase(financialAccountRepository   ,financialAccountProviderGateway,invoiceRepository,financialConnectionRepository);
-    }
-
-
-    @Bean
-    public GenerateConnectionTokenUseCase generateConnectionTokenUseCase (FinancialConnectionProviderGateway financialConnectionProviderGateway) {
-        return new GenerateConnectionTokenUseCase(financialConnectionProviderGateway);
-    }
-
-
-    @Bean
-    public ProcessFinancialConnectionCreatedUseCase handleItemCreatedUseCase (FinancialConnectionApplicationService financialConnectionApplicationService, FinancialConnectionProviderGateway financialConnectionProviderGateway) {
-        return new ProcessFinancialConnectionCreatedUseCase(financialConnectionApplicationService,financialConnectionProviderGateway);
-
+    public PayInvoiceUseCase payInvoiceUseCase(InvoiceRepository invoiceRepository,FinancialAccountRepository financialAccountRepository,TransactionRepository transactionRepository) {
+        return new PayInvoiceUseCase(invoiceRepository,financialAccountRepository   ,transactionRepository);
     }
 
     @Bean
-    public ImportTransactionsUseCase importTransactionsUseCase (FinancialConnectionRepository financialConnectionRepository,
-                                                                FinancialTransactionProviderGateway financialTransactionProviderGateway,
-                                                                FinancialAccountRepository financialAccountRepository,
-                                                                ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase,
-                                                                TransactionRepository transactionRepository) {
-        return new ImportTransactionsUseCase(financialConnectionRepository,financialTransactionProviderGateway,financialAccountRepository,resolveTransactionCategoryUseCase,transactionRepository);
+    public MarkOverdueInvoicesUseCase markOverdueInvoicesUseCase(InvoiceRepository invoiceRepository) {
+        return new MarkOverdueInvoicesUseCase(invoiceRepository);
     }
 
     @Bean
@@ -247,48 +202,80 @@ public InvoiceResolver invoiceResolver(InvoiceRepository invoiceRepository) {
     }
 
     @Bean
-    public SynchronizeFinancialConnectionUseCase syncFinancialConnectionUseCase (
-            FinancialConnectionRepository financialConnectionRepository,ImportFinancialAccountsUseCase importFinancialAccountsUseCase,ImportTransactionsUseCase importTransactionsUseCase,FinancialConnectionProviderGateway financialConnectionProviderGateway
-    ){
-        return new SynchronizeFinancialConnectionUseCase(financialConnectionRepository,importFinancialAccountsUseCase,importTransactionsUseCase,financialConnectionProviderGateway);
-    }
-
-    @Bean
-    public ProcessTransactionCreatedUseCase processTransactionCreatedUseCase (
-            FinancialConnectionRepository financialConnectionRepository,
-            FinancialTransactionProviderGateway financialTransactionProviderGateway,
-            TransactionRepository transactionRepository,
-            FinancialAccountRepository financialAccountRepository,
-            ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase
-    ){
-        return new ProcessTransactionCreatedUseCase(
-                financialConnectionRepository,financialTransactionProviderGateway,transactionRepository,financialAccountRepository,resolveTransactionCategoryUseCase
+    public GetDashboardUseCase getDashboardUseCase(DashboardQueryGateway dashboardQueryGateway) {
+        return new GetDashboardUseCase(
+                dashboardQueryGateway
         );
     }
 
     @Bean
-    public UpdateConnectionStatusUseCase updateConnectionStatusUseCase (
-            FinancialConnectionRepository financialConnectionRepository
-    ){
-        return new UpdateConnectionStatusUseCase(financialConnectionRepository);
+    public ListFinancialAccountsUserUseCase listFinancialAccountsUseCase(
+            FinancialAccountRepository   financialAccountGateway
+    ) {
+        return new ListFinancialAccountsUserUseCase(financialAccountGateway);
     }
 
     @Bean
-    public HandleFinancialConnectionUpdateUseCase handleFinancialConnectionUpdateUseCase (
-        ItemStatusDispatcher itemStatusDispatcher,FinancialConnectionProviderGateway financialConnectionProviderGateway
-    ){
-return new HandleFinancialConnectionUpdateUseCase(itemStatusDispatcher,financialConnectionProviderGateway);
+    public ListInvoicesUseCase listInvoicesUseCase(InvoiceRepository invoiceRepository) {
+        return new ListInvoicesUseCase(invoiceRepository);
+    }
+    @Bean
+    public GetInvoiceByIdUseCase getInvoiceByIdUseCase(InvoiceRepository invoiceRepository) {
+        return new GetInvoiceByIdUseCase(invoiceRepository);
     }
 
     @Bean
-    public SynchronizePartiallyUpdatedProducts synchronizePartiallyUpdatedProducts(
-            ImportTransactionsUseCase importTransactionsUseCase,
-            ImportFinancialAccountsUseCase importFinancialAccountsUseCase,
-            ImportCreditCardInvoicesUseCase importCreditCardInvoicesUseCase
-    ){
-        return new SynchronizePartiallyUpdatedProducts(
-                importTransactionsUseCase,importFinancialAccountsUseCase,importCreditCardInvoicesUseCase
+    public DeleteTransferUseCase deleteTransferUseCase(TransferRepository transferRepository,
+                                                       FinancialAccountRepository financialAccountRepository,
+                                                       TransactionRepository transactionRepository  ) {
+        return new DeleteTransferUseCase(
+                transferRepository,financialAccountRepository,transactionRepository
         );
+    }
+    @Bean
+    public ConfirmPendingTransactionUseCase confirmPendingTransactionUseCase(
+            TransactionRepository transactionRepository ,FinancialAccountRepository financialAccountRepository
+    ){
+        return new ConfirmPendingTransactionUseCase(transactionRepository,financialAccountRepository);
+    }
+
+    @Bean
+    public ProcessSingleRecurrenceUseCase processSingleRecurrenceUseCase(RecurrenceRepository recurrenceRepository, TransactionRepository transactionRepository  , FinancialAccountRepository financialAccountRepository) {
+        return new ProcessSingleRecurrenceUseCase(recurrenceRepository,
+                transactionRepository,financialAccountRepository);
+    }
+
+    @Bean
+    public ProcessDueRecurrencesUseCase processDueRecurrencesUseCase(RecurrenceRepository recurrenceRepository,ProcessSingleRecurrenceUseCase processSingleRecurrenceUseCase) {
+        return new ProcessDueRecurrencesUseCase(recurrenceRepository,processSingleRecurrenceUseCase);
+    }
+
+
+    @Bean
+    public CancelRecurrenceUseCase cancelRecurrenceUseCase
+            (RecurrenceRepository recurrenceRepository){
+        return new CancelRecurrenceUseCase(recurrenceRepository);
+    }
+    @Bean
+    public ListAllRecurrencesUseCase listAllRecurrencesUseCase(RecurrenceRepository recurrenceRepository) {
+        return new ListAllRecurrencesUseCase(recurrenceRepository);
+    }
+
+    @Bean
+    public ListCategoriesUseCase listCategoriesUseCase(CategoryRepository categoryRepository) {
+        return new ListCategoriesUseCase(categoryRepository);
+    }
+
+
+    @Bean
+    public CreateGoalUseCase createGoalUseCase(GoalRepository goalRepository,CategoryRepository categoryRepository ) {
+        return new CreateGoalUseCase(goalRepository,categoryRepository);
+    }
+
+    @Bean
+    public GetGoalProgressUseCase goalProgressUseCase
+            (GoalRepository goalRepository,TransactionRepository transactionRepository) {
+        return new GetGoalProgressUseCase(goalRepository,transactionRepository);
     }
 
 

@@ -1,6 +1,7 @@
 package com.granacerta.modules.financialConnection.messaging;
 
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
@@ -16,6 +17,7 @@ import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+@ConditionalOnProperty(prefix = "integration.pluggy", name = "enabled", havingValue = "true")
 @Configuration
 public class PluggyRabbitConfiguration {
 

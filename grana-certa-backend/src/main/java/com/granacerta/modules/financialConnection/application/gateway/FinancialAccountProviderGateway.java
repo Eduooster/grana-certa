@@ -1,7 +1,6 @@
 package com.granacerta.modules.financialConnection.application.gateway;
 
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.ExternalFinancialAccount;
-import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.client.dto.ExternalFinancialAccount;
 
 import java.util.List;
 

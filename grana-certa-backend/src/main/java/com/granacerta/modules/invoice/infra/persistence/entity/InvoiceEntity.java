@@ -2,6 +2,7 @@ package com.granacerta.modules.invoice.infra.persistence.entity;
 
 
 import com.granacerta.modules.invoice.domain.enums.InvoiceStatus;
+import com.granacerta.modules.invoice.infra.persistence.converter.YearMonthConverter;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -10,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.data.jpa.convert.threeten.Jsr310JpaConverters;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,7 +20,12 @@ import java.time.YearMonth;
 import java.util.UUID;
 
 @Entity
-@Table(name = "grana_certa_invoice")
+@Table(name = "grana_certa_invoice", uniqueConstraints = {
+        @UniqueConstraint(
+                name = "uk_invoice_account_cycle",
+                columnNames = {"account_id", "opening_date", "closing_date"}
+        )
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -33,6 +40,7 @@ public class InvoiceEntity {
     @Column(name = "account_id", nullable = false)
     private UUID accountId;
 
+    @Convert(converter = YearMonthConverter.class)
     @Column(name = "reference_month", nullable = false)
     private YearMonth referenceMonth;
 
@@ -46,8 +54,6 @@ public class InvoiceEntity {
 
     @Column(name = "total_amount")
     private BigDecimal totalAmount;
-
-
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

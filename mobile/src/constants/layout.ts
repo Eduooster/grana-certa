@@ -6,7 +6,7 @@ export const layout = {
 
 
 export const cardShadow = {
-  shadowColor: "#000",
+  shadowColor: "#020810 ",
   shadowOffset: { width: 0, height: 6 },
   shadowOpacity: 0.06,
   shadowRadius: 16,

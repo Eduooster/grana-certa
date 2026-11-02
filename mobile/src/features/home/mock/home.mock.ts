@@ -118,3 +118,92 @@ export const financialInsightMock: FinancialInsight = {
     "Seus compromissos previstos estão cobertos e você ainda mantém uma margem para gastos inesperados.",
   type: "positive",
 };
+
+
+import type { CreditCardInvoice } from "../components/CreditCardInvoices";
+import { CategoryGoalProgress } from "../components/MonthOverview";
+
+export const mockInvoices: CreditCardInvoice[] = [
+  {
+    id: "invoice-1",
+    cardName: "Cartão principal",
+    amount: 850,
+    dueDate: "2026-10-15",
+    dueDateLabel: "15 de outubro",
+    status: "OPEN",
+  },
+  {
+    id: "invoice-2",
+    cardName: "Cartão secundário",
+    amount: 600,
+    dueDate: "2026-10-20",
+    dueDateLabel: "20 de outubro",
+    status: "OPEN",
+  },
+];
+
+export const mockCommitments = [
+  {
+    id: "commitment-1",
+    title: "Aluguel",
+    date: "10 de outubro",
+    amount: 1200,
+    icon: "home",
+  },
+  {
+    id: "commitment-2",
+    title: "Internet",
+    date: "18 de outubro",
+    amount: 120,
+    icon: "wifi",
+  },
+  {
+    id: "commitment-3",
+    title: "Netflix",
+    date: "20 de outubro",
+    amount: 55,
+    icon: "tv",
+  },
+] as const;
+
+
+
+export const mockMonthOverview = {
+  monthLabel: "Outubro de 2026",
+  income: 4500,
+  expenses: 2800,
+};
+
+export const mockCategoryGoals: CategoryGoalProgress[] = [
+  {
+    id: "goal-1",
+    categoryName: "Alimentação",
+    icon: "coffee",
+    spentAmount: 425,
+    limitAmount: 500,
+  },
+  {
+    id: "goal-2",
+    categoryName: "Transporte",
+    icon: "truck",
+    spentAmount: 180,
+    limitAmount: 300,
+    trackedByUser: true,
+  },
+  {
+    id: "goal-3",
+    categoryName: "Lazer",
+    icon: "film",
+    spentAmount: 150,
+    limitAmount: 200,
+    trackedByUser: true,
+  },
+  {
+    id: "goal-4",
+    categoryName: "Compras",
+    icon: "shopping-bag",
+    spentAmount: 600,
+    limitAmount: 500,
+  },
+];
+

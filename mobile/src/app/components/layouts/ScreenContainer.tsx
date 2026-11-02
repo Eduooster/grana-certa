@@ -1,7 +1,8 @@
-import { useBottomTabBarHeight } from 'expo-router/build/react-navigation/bottom-tabs';
+import { useBottomTabBarHeight } from 'expo-router/tabs';
 import React from 'react';
 import { ScrollView, View, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@/constants/colors';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -13,7 +14,7 @@ interface ScreenContainerProps {
 export function ScreenContainer({
   children,
   scrollable = true,
-  backgroundColor = '#FFFAF7',
+  backgroundColor = colors.background,
   flowBackground = false,
 }: ScreenContainerProps) {
   let tabBarHeight = 0;
@@ -30,30 +31,40 @@ export function ScreenContainer({
 
   if (scrollable) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor }]}
-        edges={['top', 'left', 'right']}>
-        {flowBackground && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Text style={styles.currencyMark}>$</Text>
-            <Text style={[styles.currencyMark, styles.currencyMarkLower]}>R$</Text>
-            <View style={styles.flowLineOne} />
-            <View style={styles.flowLineTwo} />
-            <View style={styles.flowLineThree} />
-            <View style={styles.flowLineFour} />
-          </View>
-        )}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingBottom,
-            paddingHorizontal,
-            paddingTop,
-            gap: 20,
-          }}>
-          {children}
-        </ScrollView>
-      </SafeAreaView>
+      
+<SafeAreaView
+  style={[styles.container, { backgroundColor }]}
+  edges={['top', 'left', 'right', 'bottom']}
+>
+  {flowBackground && (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Text style={styles.currencyMark}>$</Text>
+      <Text style={[styles.currencyMark, styles.currencyMarkLower]}>
+        R$
+      </Text>
+      <View style={styles.flowLineOne} />
+      <View style={styles.flowLineTwo} />
+      <View style={styles.flowLineThree} />
+      <View style={styles.flowLineFour} />
+    </View>
+  )}
+
+  <ScrollView
+    style={{ flex: 1 }}
+    showsVerticalScrollIndicator={false}
+    keyboardShouldPersistTaps="handled"
+    contentContainerStyle={{
+      flexGrow: 1,
+      paddingBottom: 32,
+      paddingHorizontal,
+      paddingTop,
+      gap: 20,
+    }}
+  >
+    {children}
+  </ScrollView>
+</SafeAreaView>
+
     );
   }
 
@@ -72,7 +83,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 170,
     right: 18,
-    color: '#8B5CF6',
+    color: colors.primary,
     opacity: 0.035,
     fontSize: 92,
     fontWeight: '700',
@@ -89,7 +100,7 @@ const styles = StyleSheet.create({
     right: -8,
     width: 110,
     height: 1,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: colors.primary,
     opacity: 0.07,
     transform: [{ rotate: '-24deg' }],
   },
@@ -99,7 +110,7 @@ const styles = StyleSheet.create({
     right: 90,
     width: 95,
     height: 1,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: colors.primary,
     opacity: 0.07,
     transform: [{ rotate: '15deg' }],
   },
@@ -109,7 +120,7 @@ const styles = StyleSheet.create({
     left: -8,
     width: 125,
     height: 1,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: colors.primary,
     opacity: 0.06,
     transform: [{ rotate: '-18deg' }],
   },
@@ -119,7 +130,7 @@ const styles = StyleSheet.create({
     left: 105,
     width: 92,
     height: 1,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: colors.primary,
     opacity: 0.06,
     transform: [{ rotate: '12deg' }],
   },

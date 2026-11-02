@@ -1,9 +1,9 @@
 package com.granacerta.modules.category.application.usecase;
 
+import com.granacerta.modules.category.application.command.CreateCategoryCommand;
+import com.granacerta.modules.category.application.result.CreateCategoryResult;
 import com.granacerta.modules.category.domain.entity.Category;
 import com.granacerta.modules.category.domain.repository.CategoryRepository;
-import lombok.extern.slf4j.Slf4j;
-
 
 
 public class CreateCategoryUseCase {

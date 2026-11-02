@@ -1,14 +1,12 @@
 package com.granacerta.modules.financialConnection.messaging.consumer;
 
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.domain.PluggyWebhookCommand;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.webhook.dispatcher.PluggyWebhookDispatcher;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.domain.PluggyWebhookCommand;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.webhook.dispatcher.PluggyWebhookDispatcher;
 import com.granacerta.modules.financialConnection.messaging.PluggyRabbitConfiguration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.stereotype.Component;
 
-@Component
 @Slf4j
 @RequiredArgsConstructor
 public class PluggyWebhookConsumer {

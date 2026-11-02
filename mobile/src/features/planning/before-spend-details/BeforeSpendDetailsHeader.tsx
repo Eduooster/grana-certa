@@ -12,18 +12,18 @@ export function BeforeSpendDetailsHeader() {
      
       <Pressable
         onPress={() => router.back()}
-        className="h-10 w-10 items-center justify-center rounded-full active:bg-slate-100"
+        className="h-10 w-10 items-center justify-center rounded-full active:bg-appBorder"
         hitSlop={8}
       >
         <Ionicons
           name="arrow-back"
           size={22}
-          color="#0F172A"
+          color={colors.text}
         />
       </Pressable>
 
       
-      <Text className="mx-3 flex-1 text-center text-xl font-bold text-slate-900">
+      <Text className="mx-3 flex-1 text-center text-xl font-bold text-textPrimary">
         Detalhes da simulação
       </Text>
 
@@ -32,7 +32,7 @@ export function BeforeSpendDetailsHeader() {
         onPress={() => {
           
         }}
-        className="h-10 w-10 items-center justify-center rounded-full active:bg-slate-100"
+        className="h-10 w-10 items-center justify-center rounded-full active:bg-appBorder"
         hitSlop={8}
       >
         <Ionicons

@@ -1,19 +1,9 @@
 import React from 'react';
+import { colors as appColors } from '@/constants/colors';
 import { View, Text, StyleSheet } from 'react-native';
 
 // Importe suas variáveis de cor
-export const colors = {
-  primary: "#6366F1",
-  secondary: "#8B5CF6",
-  background: "#F8FAFC",
-  surface: "#FFFFFF",
-  text: "#0F172A",
-  textSecondary: "#64748B",
-  border: "#E2E8F0",
-  success: "#22C55E",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-} as const;
+const colors = appColors;
 
 export const ProjectionChartCard = () => {
   return (
@@ -43,7 +33,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     elevation: 1,
-    shadowColor: '#000',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,

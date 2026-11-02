@@ -1,12 +1,17 @@
 package com.granacerta.modules.transaction.web.mapper;
 
-import com.granacerta.modules.transaction.application.usecase.*;
+import com.granacerta.modules.transaction.application.usecase.create.CreateTransactionCommand;
+import com.granacerta.modules.transaction.application.usecase.create.CreateTransactionResult;
+import com.granacerta.modules.transaction.application.usecase.update.UpdateTransactionCommand;
+import com.granacerta.modules.transaction.application.usecase.get.GetTransactionResult;
+import com.granacerta.modules.transaction.application.usecase.list.GetTransactionsCommand;
+import com.granacerta.modules.transaction.application.usecase.list.GetTransactionsResult;
+import com.granacerta.modules.transaction.web.dto.request.UpdateTransactionRequest;
 import com.granacerta.modules.transaction.orchestrator.CreateTransactionOperationCommand;
-import com.granacerta.modules.transaction.web.dto.CreateTransactionRequest;
-import com.granacerta.modules.transaction.web.dto.CreateTransactionResponse;
-import com.granacerta.modules.transaction.web.dto.GetTransactionResponse;
-import com.granacerta.modules.transaction.web.dto.GetTransactionsRequest;
-import jakarta.validation.Valid;
+import com.granacerta.modules.transaction.web.dto.request.CreateTransactionRequest;
+import com.granacerta.modules.transaction.web.dto.response.CreateTransactionResponse;
+import com.granacerta.modules.transaction.web.dto.response.GetTransactionResponse;
+import com.granacerta.modules.transaction.web.dto.request.GetTransactionsRequest;
 import org.mapstruct.Mapper;
 import org.springframework.data.domain.Page;
 
@@ -38,5 +43,5 @@ public interface TransactionWebMapper {
     }
 
 
-    UpdateTransactionCommand toCommand( UpdateTransactionRequest request, UUID id, UUID userId);
+    UpdateTransactionCommand toCommand(UUID userId, UpdateTransactionRequest request, UUID transactionId);
 }

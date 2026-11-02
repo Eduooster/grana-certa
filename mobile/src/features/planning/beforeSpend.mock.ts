@@ -1,3 +1,5 @@
+import { colors } from '@/constants/colors';
+
 export type SimulationStatus = "safe" | "attention" | "danger";
 
 export type SimulationResult = {
@@ -53,7 +55,7 @@ export const upcomingTransactions: UpcomingTransaction[] = [
     date: "10 de setembro",
     amount: "R$ 1.200",
     icon: "home-outline",
-    iconColor: "#6366F1",
+    iconColor: colors.primary,
   },
   {
     id: "2",
@@ -61,7 +63,7 @@ export const upcomingTransactions: UpcomingTransaction[] = [
     date: "15 de setembro",
     amount: "R$ 850",
     icon: "card-outline",
-    iconColor: "#8B5CF6",
+    iconColor: colors.primary,
   },
   {
     id: "3",
@@ -69,7 +71,7 @@ export const upcomingTransactions: UpcomingTransaction[] = [
     date: "18 de setembro",
     amount: "R$ 120",
     icon: "wifi-outline",
-    iconColor: "#0EA5E9",
+    iconColor: colors.primary,
   },
   {
     id: "4",
@@ -77,6 +79,6 @@ export const upcomingTransactions: UpcomingTransaction[] = [
     date: "20 de setembro",
     amount: "R$ 55",
     icon: "tv-outline",
-    iconColor: "#EF4444",
+    iconColor: colors.danger,
   },
 ];

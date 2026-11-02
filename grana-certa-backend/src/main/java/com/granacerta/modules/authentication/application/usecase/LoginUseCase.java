@@ -7,7 +7,6 @@ import com.granacerta.modules.authentication.domain.entity.UserCredential;
 import com.granacerta.modules.authentication.domain.exception.InvalidCredentialsException;
 import com.granacerta.modules.authentication.domain.repository.UserCredentialRepository;
 import com.granacerta.modules.user.domain.entity.User;
-import com.granacerta.modules.user.domain.exception.UserNotFoundException;
 import com.granacerta.modules.user.domain.repository.UserRepository;
 import com.granacerta.security.jwt.AuthenticationToken;
 
@@ -28,7 +27,7 @@ public class LoginUseCase {
 
     public AuthenticationToken execute(LoginUserCommand command) {
 
-        User user = userRepository.findByEmailAndActiveTrue(command.email()).orElseThrow(() -> new UserNotFoundException(command.email()));
+        User user = userRepository.findByEmailAndActiveTrue(command.email()).orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
 
         UserCredential credential = userCredentialRepository.findByUserId(user.getId())

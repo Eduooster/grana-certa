@@ -1,5 +1,6 @@
 package com.granacerta.modules.financialConnection.application.gateway;
 
+import com.granacerta.modules.transaction.domain.enums.TransactionStatus;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 
 import java.math.BigDecimal;
@@ -12,6 +13,8 @@ public record ExternalTransaction(
         String description,
         BigDecimal amount,
         LocalDate transactionDate,
-        TransactionType type
+        TransactionType type,
+        String externalInvoiceId,
+        TransactionStatus transactionStatus
 ) {
 }

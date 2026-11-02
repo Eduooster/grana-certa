@@ -9,6 +9,8 @@ import com.granacerta.modules.financialConnection.application.gateway.FinancialT
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
 import com.granacerta.modules.financialConnection.domain.exception.FinancialConnectionNotFoundException;
 import com.granacerta.modules.financialConnection.domain.repository.FinancialConnectionRepository;
+import com.granacerta.modules.invoice.domain.entity.Invoice;
+import com.granacerta.modules.invoice.domain.repository.InvoiceRepository;
 import com.granacerta.modules.transaction.domain.entity.Transaction;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -25,13 +27,15 @@ public class ImportTransactionsUseCase {
     private final FinancialAccountRepository financialAccountRepository;
     private final ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase;
     private final TransactionRepository transactionRepository;
+    private final InvoiceRepository invoiceRepository;
 
-    public ImportTransactionsUseCase(FinancialConnectionRepository financialConnectionRepository, FinancialTransactionProviderGateway financialTransactionProviderGateway, FinancialAccountRepository financialAccountRepository, ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase, TransactionRepository transactionRepository) {
+    public ImportTransactionsUseCase(FinancialConnectionRepository financialConnectionRepository, FinancialTransactionProviderGateway financialTransactionProviderGateway, FinancialAccountRepository financialAccountRepository, ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase, TransactionRepository transactionRepository, InvoiceRepository invoiceRepository) {
         this.financialConnectionRepository = financialConnectionRepository;
         this.financialTransactionProviderGateway = financialTransactionProviderGateway;
         this.financialAccountRepository = financialAccountRepository;
         this.resolveTransactionCategoryUseCase = resolveTransactionCategoryUseCase;
         this.transactionRepository = transactionRepository;
+        this.invoiceRepository = invoiceRepository;
     }
 
 
@@ -66,19 +70,26 @@ public class ImportTransactionsUseCase {
 
 
 
-                if (transactionRepository
-                        .findByExternalId(externalTransaction.externalId())
-                        .isPresent()) {
-
-
+                var existingTransaction = transactionRepository
+                        .findByExternalId(externalTransaction.externalId());
+                if (existingTransaction.isPresent()) {
+                    Transaction transaction = existingTransaction.get();
+                    if (transaction.getInvoiceId() == null && externalTransaction.externalInvoiceId() != null) {
+                        UUID resolvedInvoiceId = resolveInvoiceId(externalTransaction, account);
+                        if (resolvedInvoiceId != null && account.getId().equals(transaction.getAccountId())) {
+                            transaction.setInvoiceId(resolvedInvoiceId);
+                            log.info("Backfilling invoice link for transaction externalId={} invoiceId={}",
+                                    externalTransaction.externalId(), resolvedInvoiceId);
+                            transactionRepository.save(transaction);
+                        }
+                    }
                     continue;
                 }
 
                 UUID categoryId = resolveTransactionCategoryUseCase
                         .execute(externalTransaction.description())
                         .orElse(null);
-
-                log.info("Resolved transaction for category : " + categoryId);
+                UUID invoiceId = resolveInvoiceId(externalTransaction, account);
 
                 Transaction transaction =
                         Transaction.createFromProvider(
@@ -89,9 +100,12 @@ public class ImportTransactionsUseCase {
                                 externalTransaction.amount(),
                                 externalTransaction.transactionDate(),
                                 externalTransaction.description(),
-                                categoryId
+                                categoryId,invoiceId,externalTransaction
+                                        .transactionStatus()
                         );
 
+                log.info("Saving provider transaction externalId={} externalInvoiceId={} resolvedInvoiceId={}",
+                        externalTransaction.externalId(), externalTransaction.externalInvoiceId(), transaction.getInvoiceId());
                 transactionRepository.save(transaction);
 
 
@@ -102,4 +116,25 @@ public class ImportTransactionsUseCase {
 
 
 
-    }}
+    }
+
+    private UUID resolveInvoiceId(ExternalTransaction externalTransaction, FinancialAccount account) {
+        if (externalTransaction.externalInvoiceId() == null) {
+            return null;
+        }
+
+        UUID invoiceId = invoiceRepository.findByExternalIdAndAccountId(
+                externalTransaction.externalInvoiceId(), account.getId())
+                .map(Invoice::getId)
+                .orElse(null);
+
+        if (invoiceId == null) {
+            log.warn("Invoice not found for provider transaction externalId={} externalInvoiceId={} accountId={}",
+                    externalTransaction.externalId(), externalTransaction.externalInvoiceId(), account.getId());
+        } else {
+            log.debug("Resolved provider invoice externalInvoiceId={} to internal invoiceId={} accountId={}",
+                    externalTransaction.externalInvoiceId(), invoiceId, account.getId());
+        }
+        return invoiceId;
+    }
+}

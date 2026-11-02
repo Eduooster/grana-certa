@@ -1,9 +1,10 @@
 package com.granacerta.modules.financialConnection.web.controller;
 
-import com.granacerta.modules.financialConnection.application.usecase.CreateFinancialConnectionUseCase;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import com.granacerta.modules.financialConnection.application.usecase.SyncConnection.CreateFinancialConnectionUseCase;
 import com.granacerta.modules.financialConnection.application.usecase.GenerateConnectionTokenCommand;
-import com.granacerta.modules.financialConnection.application.usecase.GenerateConnectionTokenUseCase;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.GenerateConnectionTokenResponse;
+import com.granacerta.modules.financialConnection.application.usecase.SyncConnection.GenerateConnectionTokenUseCase;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.client.dto.GenerateConnectionTokenResponse;
 
 import com.granacerta.modules.financialConnection.web.dto.CreateFinancialConnectionRequest;
 import com.granacerta.modules.financialConnection.web.mapper.FinancialConnectionWebMapper;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.util.UUID;
 
+@ConditionalOnProperty(prefix = "integration.pluggy", name = "enabled", havingValue = "true")
 @RestController
 @RequestMapping("/api/v1/financial-connections")
 @RequiredArgsConstructor

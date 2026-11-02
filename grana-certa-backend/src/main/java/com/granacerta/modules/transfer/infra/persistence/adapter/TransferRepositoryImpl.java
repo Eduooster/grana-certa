@@ -29,4 +29,9 @@ public class TransferRepositoryImpl implements TransferRepository {
         ).map(transferMapper::toDomain);
 
     }
+
+    @Override
+    public Optional<Transfer> findByIdAndUserIdAndActiveTrueForUpdate(UUID transferId, UUID userId) {
+        return Optional.empty();
+    }
 }

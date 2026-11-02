@@ -1,19 +1,17 @@
 package com.granacerta.modules.financialConnection.application.usecase.Imports;
 
 
-import ai.pluggy.client.response.Account;
 import com.granacerta.modules.financialAccount.domain.entity.FinancialAccount;
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountType;
 import com.granacerta.modules.financialAccount.domain.repository.FinancialAccountRepository;
 import com.granacerta.modules.financialConnection.application.gateway.FinancialAccountProviderGateway;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.ExternalFinancialAccount;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.client.dto.ExternalFinancialAccount;
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
 import com.granacerta.modules.financialConnection.domain.exception.FinancialConnectionNotFoundException;
 import com.granacerta.modules.financialConnection.domain.repository.FinancialConnectionRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -96,7 +94,7 @@ public class ImportFinancialAccountsUseCase {
 
         connection.updateLastSync();
 
-        importCreditCardInvoicesUseCase.execute(externalId);
+
     }
 
 

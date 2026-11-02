@@ -36,6 +36,12 @@ public class FinancialAccountImpl implements FinancialAccountRepository {
     }
 
     @Override
+    public Optional<FinancialAccount> findByIdAndUserIdAndStatusForUpdate(UUID accountId, UUID userId, FinancialAccountStatus status) {
+        return financialAccountJpaRepository.findByIdAndUserIdAndStatusForUpdate(accountId, userId, status)
+                .map(financialAccountMapper::toDomain);
+    }
+
+    @Override
     public List<FinancialAccount> findAllByConnectionId(UUID connectionId) {
         return financialAccountJpaRepository
                 .findAllByConnectionId(connectionId)
@@ -58,5 +64,19 @@ public class FinancialAccountImpl implements FinancialAccountRepository {
     public Optional<FinancialAccount> findByExternalId(String externalId) {
         return financialAccountJpaRepository.findByExternalId(externalId).map(financialAccountMapper::toDomain);
 
+    }
+
+    @Override
+    public List<FinancialAccount> findAllByUserId(UUID userId) {
+        return financialAccountJpaRepository
+                .findAllByUserIdOrderByNameAsc(userId)
+                .stream()
+                .map(financialAccountMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public Optional<FinancialAccount> findByIdAndUserIdForUpdate(UUID accountId, UUID userId) {
+        return financialAccountJpaRepository.findByIdAndUserIdForUpdate(accountId, userId).map(financialAccountMapper::toDomain);
     }
 }

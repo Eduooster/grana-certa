@@ -5,7 +5,7 @@ import ai.pluggy.client.response.ItemStatusDetail;
 import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportCreditCardInvoicesUseCase;
 import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportFinancialAccountsUseCase;
 import com.granacerta.modules.financialConnection.application.usecase.Imports.ImportTransactionsUseCase;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.ExternalFinancialConnection;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.client.dto.ExternalFinancialConnection;
 
 public class SynchronizePartiallyUpdatedProducts {
 
@@ -36,12 +36,14 @@ public class SynchronizePartiallyUpdatedProducts {
             importFinancialAccountsUseCase.execute(externalFinancialConnection.externalId());
         }
 
-        if (transactionsUpdated) {
-            importTransactionsUseCase.execute(externalFinancialConnection.externalId());
-        }
-
         if (creditCardsUpdated) {
             importCreditCardInvoicesUseCase.execute(externalFinancialConnection.externalId());
+        }
+
+        // Re-run transactions after invoice updates so older transactions without
+        // invoiceId can be linked by ImportTransactionsUseCase.
+        if (transactionsUpdated || creditCardsUpdated) {
+            importTransactionsUseCase.execute(externalFinancialConnection.externalId());
         }
     }
 

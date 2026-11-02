@@ -8,5 +8,4 @@ public interface FinancialTransactionProviderGateway {
 
     List<ExternalTransaction> fetchTransactions(String accountId);
 
-    List<ExternalTransaction> getCreatedTransactions(String createdTransactionsLink);
 }

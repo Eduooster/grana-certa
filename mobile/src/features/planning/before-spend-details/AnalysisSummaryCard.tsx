@@ -1,20 +1,10 @@
 import React from 'react';
+import { colors as appColors } from '@/constants/colors';
 import { View, Text, StyleSheet } from 'react-native';
 
 // Supondo que você importe as cores do seu arquivo de tema, ex:
 // import { colors } from '../../constants/colors';
-export const colors = {
-  primary: "#6366F1",
-  secondary: "#8B5CF6",
-  background: "#F8FAFC",
-  surface: "#FFFFFF",
-  text: "#0F172A",
-  textSecondary: "#64748B",
-  border: "#E2E8F0",
-  success: "#22C55E",
-  warning: "#F59E0B",
-  danger: "#EF4444",
-} as const;
+const colors = appColors;
 
 interface AnalysisSummaryProps {
   status?: 'warning' | 'danger' | 'success';
@@ -50,11 +40,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderLeftWidth: 4,
     
-    // Adicionando borda e sombra leves para destacar o card no fundo claro
+  
     borderWidth: 1,
     borderColor: colors.border,
-    elevation: 1, // Sombra sutil no Android
-    shadowColor: '#000', // Sombra sutil no iOS
+    elevation: 1, 
+    shadowColor: '#000000', 
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,

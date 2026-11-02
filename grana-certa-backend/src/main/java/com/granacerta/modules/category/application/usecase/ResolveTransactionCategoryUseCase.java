@@ -1,7 +1,7 @@
 package com.granacerta.modules.category.application.usecase;
 
 
-import com.granacerta.modules.category.domain.TransactionCategoryClassifier;
+import com.granacerta.modules.category.application.services.TransactionCategoryClassifier;
 import com.granacerta.modules.category.domain.entity.Category;
 import com.granacerta.modules.category.domain.enums.CategorySource;
 import com.granacerta.modules.category.domain.enums.SystemCategoryCode;

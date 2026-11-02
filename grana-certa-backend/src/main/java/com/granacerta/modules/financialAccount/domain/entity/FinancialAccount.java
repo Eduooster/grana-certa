@@ -4,8 +4,14 @@ import com.granacerta.modules.financialAccount.application.usecase.CreateFinanci
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountSource;
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountStatus;
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountType;
+import com.granacerta.modules.financialAccount.domain.exception.InsufficientBalanceException;
+import com.granacerta.modules.financialAccount.domain.exception.InsufficientCreditLimitException;
+import com.granacerta.modules.financialAccount.domain.exception.InconsistentCreditLimitException;
+import com.granacerta.modules.financialAccount.domain.exception.InvalidFinancialAccountConfigurationException;
+import com.granacerta.modules.financialAccount.domain.exception.UnpostedTransactionBalanceException;
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
 import com.granacerta.modules.transaction.domain.entity.Transaction;
+import com.granacerta.modules.transaction.domain.enums.TransactionStatus;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 
 import java.math.BigDecimal;
@@ -92,22 +98,44 @@ public class FinancialAccount {
         return account;
     }
 
-    public static FinancialAccount createCreditCardAccount(CreateFinancialAccountCommand command) {
+    public static FinancialAccount createCreditCardAccount(
+            CreateFinancialAccountCommand command
+    ) {
+        Objects.requireNonNull(command, "Command is required");
+
+        BigDecimal creditLimit = Objects.requireNonNull(
+                command.creditLimit(),
+                "Credit limit is required"
+        );
+
+        if (creditLimit.signum() <= 0) {
+            throw new InvalidFinancialAccountConfigurationException(
+                    "Credit limit must be greater than zero"
+            );
+        }
+
         FinancialAccount account = new FinancialAccount();
 
         account.userId = command.userId();
         account.name = command.name();
-        account.balance = command.balance();
-        account.initialBalance = command.balance();
-        account.source   = FinancialAccountSource.MANUAL;
-        account.type = command.type();
 
-        account.type = command.type();
+        account.balance = BigDecimal.ZERO;
+        account.initialBalance = BigDecimal.ZERO;
+
+        account.source = FinancialAccountSource.MANUAL;
+        account.type = FinancialAccountType.CREDIT;
         account.status = FinancialAccountStatus.ACTIVE;
-        account.createdAt = LocalDateTime.now();
-        account.updatedAt = null;
+
+        account.creditLimit = creditLimit;
+        account.availableCreditLimit = creditLimit;
+
         account.closingDay = command.closingDay();
         account.dueDay = command.dueDay();
+
+        account.createdAt = LocalDateTime.now();
+        account.updatedAt = null;
+
+        account.validateConfiguredCycleDays();
 
         return account;
     }
@@ -159,6 +187,8 @@ public class FinancialAccount {
         account.creditLimit = creditLimit;
         account.availableCreditLimit = availableCreditLimit;
 
+        account.validateConfiguredCycleDays();
+
         return account;
 
     }
@@ -182,21 +212,76 @@ public class FinancialAccount {
     }
 
     public void applyDebit(BigDecimal amount) {
+        ensureCashAccount();
+        validatePositiveAmount(amount);
+
+        if (balance.compareTo(amount) < 0) {
+            throw new InsufficientBalanceException(
+                    "Insufficient balance for this operation"
+            );
+        }
+
         this.balance = this.balance.subtract(amount);
+        this.updatedAt = LocalDateTime.now();
     }
 
+    public boolean supportsInvoicePayment() {
+        return type == FinancialAccountType.BANK
+                || type == FinancialAccountType.WALLET;
+    }
+
+
     public void applyCredit(BigDecimal amount) {
+        ensureCashAccount();
+        validatePositiveAmount(amount);
+
         this.balance = this.balance.add(amount);
     }
 
+    private void validatePositiveAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Amount must be greater than zero"
+            );
+        }
+    }
+
     public void applyTransaction(Transaction transaction) {
-        if (transaction.getType().equals(TransactionType.INCOME)) {
-            this.balance = this.balance.add(transaction.getAmount());
+        Objects.requireNonNull(transaction, "Transaction is required");
+
+        if (type == FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Cannot apply transactions directly to a credit account balance"
+            );
         }
 
-        if (transaction.getType().equals(TransactionType.EXPENSE)) {
-            this.balance = this.balance.subtract(transaction.getAmount());
+        if (transaction.getStatus() != TransactionStatus.POSTED) {
+            throw new UnpostedTransactionBalanceException(
+                    "Only POSTED transactions can affect account balance"
+            );
         }
+
+        if (transaction.getType() == TransactionType.INCOME) {
+            applyCredit(transaction.getAmount());
+            return;
+        }
+
+        if (transaction.getType() == TransactionType.EXPENSE) {
+            recordExpense(transaction.getAmount());
+            return;
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported transaction type: " + transaction.getType()
+        );
+    }
+
+    public void recordExpense(BigDecimal amount) {
+        ensureCashAccount();
+        validatePositiveAmount(amount);
+
+        this.balance = this.balance.subtract(amount);
+        this.updatedAt = LocalDateTime.now();
     }
 
     public UUID getId() {
@@ -249,6 +334,7 @@ public class FinancialAccount {
     }
 
     public void setClosingDay(Integer closingDay) {
+        validateCycleDay(closingDay, "closingDay");
         this.closingDay = closingDay;
     }
 
@@ -257,6 +343,7 @@ public class FinancialAccount {
     }
 
     public void setDueDay(Integer dueDay) {
+        validateCycleDay(dueDay, "dueDay");
         this.dueDay = dueDay;
     }
 
@@ -312,6 +399,78 @@ public class FinancialAccount {
         this.updatedAt = updatedAt;
     }
 
+    private void validateConfiguredCycleDays() {
+        validateCycleDay(closingDay, "closingDay");
+        validateCycleDay(dueDay, "dueDay");
+    }
+
+    private static void validateCycleDay(Integer day, String fieldName) {
+        if (day != null && (day < 1 || day > 31)) {
+            throw new InvalidFinancialAccountConfigurationException(fieldName + " must be between 1 and 31");
+        }
+    }
+
+    public void consumeCreditLimit(BigDecimal amount) {
+        validatePositiveAmount(amount);
+
+        if (type != FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Only credit accounts support credit limit consumption"
+            );
+        }
+
+        if (availableCreditLimit == null
+                || availableCreditLimit.compareTo(amount) < 0) {
+            throw availableCreditLimit == null
+                    ? new InconsistentCreditLimitException("Available credit limit must be configured")
+                    : new InsufficientCreditLimitException("Insufficient available credit limit");
+        }
+
+        this.availableCreditLimit =
+                this.availableCreditLimit.subtract(amount);
+
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public boolean supportsTransfer() {
+        return type == FinancialAccountType.BANK
+                || type == FinancialAccountType.WALLET;
+    }
+
+    private void ensureCashAccount() {
+        if (type == FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Credit accounts do not support direct balance operations"
+            );
+        }
+    }
+
+    public void reverseTransaction(Transaction transaction) {
+        Objects.requireNonNull(transaction, "Transaction is required");
+
+        if (!supportsTransfer()) {
+            throw new IllegalStateException(
+                    "Transaction reversal is not supported for this account type"
+            );
+        }
+
+        validatePositiveAmount(transaction.getAmount());
+
+        if (transaction.getType() == TransactionType.INCOME) {
+            applyDebit(transaction.getAmount());
+            return;
+        }
+
+        if (transaction.getType() == TransactionType.EXPENSE) {
+            applyCredit(transaction.getAmount());
+            return;
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported transaction type: " + transaction.getType()
+        );
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -323,5 +482,32 @@ public class FinancialAccount {
     @Override
     public int hashCode() {
         return Objects.hash(id);
+    }
+
+    public void restoreCreditLimit(BigDecimal amount) {
+        validatePositiveAmount(amount);
+
+        if (type != FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Only credit accounts support credit limit restoration"
+            );
+        }
+
+        if (availableCreditLimit == null || creditLimit == null) {
+            throw new InconsistentCreditLimitException(
+                    "Credit limit values must be configured"
+            );
+        }
+
+        BigDecimal restoredLimit = availableCreditLimit.add(amount);
+
+        if (restoredLimit.compareTo(creditLimit) > 0) {
+            throw new InconsistentCreditLimitException(
+                    "Restored credit limit cannot exceed the total credit limit"
+            );
+        }
+
+        this.availableCreditLimit = restoredLimit;
+        this.updatedAt = LocalDateTime.now();
     }
 }

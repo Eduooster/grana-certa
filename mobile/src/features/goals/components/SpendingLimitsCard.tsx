@@ -2,6 +2,9 @@ import { colors } from "@/constants/colors";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
+
+
+
 type LimitItemProps = {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -11,30 +14,80 @@ type LimitItemProps = {
   progressColor: string;
 };
 
-function LimitItem({ icon, title, spent, limit, percentage, progressColor }: LimitItemProps) {
-  const formatCurrency = (value: number) => {
-    return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  };
+function LimitItem({
+  icon,
+  title,
+  spent,
+  limit,
+  percentage,
+  progressColor,
+}: LimitItemProps) {
+  const formatCurrency = (value: number) =>
+    value.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+
+  const remaining = limit - spent;
+  const progressWidth = Math.min(Math.max(percentage, 0), 100);
 
   return (
-    <View className="mb-4">
-      <View className="mb-2 flex-row justify-between">
-        <View className="flex-row items-center">
-          <Ionicons name={icon} size={18} color="#64748B" />
-          <Text className="ml-2 text-sm font-medium text-slate-700">
+    <View className="mb-5 last:mb-0">
+      {/* Categoria e percentual */}
+      <View className="mb-3 flex-row items-center">
+        <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-appBackground">
+          <Ionicons
+            name={icon}
+            size={21}
+            color={colors.textSecondary}
+          />
+        </View>
+
+        <View className="flex-1">
+          <Text className="text-sm font-semibold text-textPrimary">
             {title}
           </Text>
+
+          <Text className="mt-1 text-xs text-textSecondary">
+            {percentage >= 100
+              ? "Limite ultrapassado"
+              : `${formatCurrency(Math.max(remaining, 0))} disponíveis`}
+          </Text>
         </View>
-        <Text className="text-sm font-semibold text-slate-900">
-          {formatCurrency(spent)} / {formatCurrency(limit)}
-        </Text>
+
+        <View className="items-end">
+          <Text
+            className="text-base font-bold"
+            style={{ color: progressColor }}
+          >
+            {Math.round(percentage)}%
+          </Text>
+          <Text className="mt-1 text-[11px] text-textSecondary">
+            utilizado
+          </Text>
+        </View>
       </View>
 
-      <View className="h-2 rounded-full bg-slate-100">
+      {/* Barra de progresso */}
+      <View className="h-2 overflow-hidden rounded-full bg-appBorder">
         <View
           className="h-full rounded-full"
-          style={{ width: `${percentage}%`, backgroundColor: progressColor }}
+          style={{
+            width: `${progressWidth}%`,
+            backgroundColor: progressColor,
+          }}
         />
+      </View>
+
+      {/* Valores */}
+      <View className="mt-2 flex-row items-center justify-between">
+        <Text className="text-xs text-textSecondary">
+          Gasto: {formatCurrency(spent)}
+        </Text>
+
+        <Text className="text-xs font-medium text-textSecondary">
+          Limite: {formatCurrency(limit)}
+        </Text>
       </View>
     </View>
   );
@@ -42,14 +95,26 @@ function LimitItem({ icon, title, spent, limit, percentage, progressColor }: Lim
 
 export function SpendingLimitsCard() {
   return (
-    <View className="mb-4 rounded-2xl bg-white p-5 shadow-sm">
-      <View className="mb-4">
-        <Text className="text-base font-bold text-slate-900">
-          Limites de gastos
-        </Text>
-        <Text className="mt-1 text-xs font-medium text-slate-500">
-          Acompanhe quanto ainda pode gastar em cada categoria.
-        </Text>
+    <View className="mb-4 rounded-2xl border border-appBorder bg-appSurface p-5">
+      {/* Cabeçalho */}
+      <View className="mb-6 flex-row items-start">
+        <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
+          <Ionicons
+            name="pie-chart-outline"
+            size={20}
+            color={colors.primary}
+          />
+        </View>
+
+        <View className="flex-1">
+          <Text className="text-base font-bold text-textPrimary">
+            Limites de gastos
+          </Text>
+
+          <Text className="mt-1 text-sm leading-5 text-textSecondary">
+            Acompanhe seus gastos e veja quanto ainda pode utilizar.
+          </Text>
+        </View>
       </View>
 
       <LimitItem
@@ -61,13 +126,15 @@ export function SpendingLimitsCard() {
         progressColor={colors.primary}
       />
 
+      <View className="mb-5 h-px bg-appBorder" />
+
       <LimitItem
         icon="game-controller-outline"
         title="Lazer"
         spent={280}
         limit={300}
         percentage={93}
-        progressColor="#F59E0B" // amber-400
+        progressColor={colors.warning}
       />
     </View>
   );

@@ -23,14 +23,14 @@ export default function ProfileScreen() {
   return (
     <ScreenContainer>
       <View className="mb-6 flex-row items-center justify-between">
-        <Text className="text-2xl font-extrabold" style={{ color: "#1F2937" }}>
+        <Text className="text-2xl font-extrabold" style={{ color: colors.text }}>
           Perfil
         </Text>
         
       </View>
 
       <View 
-        className="mb-6 flex-row items-center rounded-[24px] p-5 bg-white"
+        className="mb-6 flex-row items-center rounded-[24px] p-5 bg-appSurface"
         style={cardShadow}
       >
         <View 
@@ -40,75 +40,75 @@ export default function ProfileScreen() {
           <Text className="text-xl font-bold text-white">ED</Text>
         </View>
         <View className="flex-1">
-          <Text className="text-lg font-bold" style={{ color: "#1F2937" }}>
+          <Text className="text-lg font-bold" style={{ color: colors.text }}>
             Eduardo
           </Text>
-          <Text className="text-xs font-medium text-gray-500">
+          <Text className="text-xs font-medium text-textSecondary">
             eduardo@granacerta.com
           </Text>
         </View>
         <Pressable hitSlop={12}>
-          <Feather name="edit-2" size={18} color={colors.secondary} />
+          <Feather name="edit-2" size={18} color={colors.primary} />
         </Pressable>
       </View>
 
       <View className="mb-6">
-        <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">
+        <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-textSecondary">
           Gerenciamento
         </Text>
-        <View className="overflow-hidden rounded-[24px] bg-white" style={cardShadow}>
-          <Pressable className="flex-row items-center justify-between p-4 border-b border-gray-100">
+        <View className="overflow-hidden rounded-[24px] bg-appSurface" style={cardShadow}>
+          <Pressable className="flex-row items-center justify-between p-4 border-b border-appBorder">
             <View className="flex-row items-center gap-3">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-purple-50">
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
                 <Feather name="link" size={18} color={colors.primary} />
               </View>
-              <Text className="text-sm font-bold text-gray-800">Contas e Open Finance</Text>
+              <Text className="text-sm font-bold text-textPrimary">Contas e Open Finance</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable className="flex-row items-center justify-between p-4">
             <View className="flex-row items-center gap-3">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-purple-50">
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
                 <Feather name="shield" size={18} color={colors.primary} />
               </View>
-              <Text className="text-sm font-bold text-gray-800">Segurança e Senha</Text>
+              <Text className="text-sm font-bold text-textPrimary">Segurança e Senha</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>
 
       <View className="mb-8">
-        <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">
+        <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-textSecondary">
           Preferências
         </Text>
-        <View className="overflow-hidden rounded-[24px] bg-white" style={cardShadow}>
-          <Pressable className="flex-row items-center justify-between p-4 border-b border-gray-100">
+        <View className="overflow-hidden rounded-[24px] bg-appSurface" style={cardShadow}>
+          <Pressable className="flex-row items-center justify-between p-4 border-b border-appBorder">
             <View className="flex-row items-center gap-3">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-gray-50">
-                <Feather name="bell" size={18} color="#4B5563" />
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
+                <Feather name="bell" size={18} color={colors.textSecondary} />
               </View>
-              <Text className="text-sm font-bold text-gray-800">Notificações</Text>
+              <Text className="text-sm font-bold text-textPrimary">Notificações</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable className="flex-row items-center justify-between p-4">
             <View className="flex-row items-center gap-3">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-gray-50">
-                <Feather name="help-circle" size={18} color="#4B5563" />
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
+                <Feather name="help-circle" size={18} color={colors.textSecondary} />
               </View>
-              <Text className="text-sm font-bold text-gray-800">Ajuda e Suporte</Text>
+              <Text className="text-sm font-bold text-textPrimary">Ajuda e Suporte</Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>
 
       <View className="mb-10">
         <Pressable 
-          className="flex-row items-center justify-center rounded-[20px] p-4 bg-red-50"
+          className="flex-row items-center justify-center rounded-[20px] p-4 bg-appBackground"
         >
           <Feather name="log-out" size={18} color={colors.danger} />
           <Text className="ml-2 text-sm font-bold" style={{ color: colors.danger }}>

@@ -9,6 +9,7 @@ import com.granacerta.modules.category.infra.persistence.repository.CategoryJpaR
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,5 +37,30 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     @Override
     public Optional<Category> findByCodeAndCategorySource(String name, CategorySource categorySource) {
         return categoryJpaRepository.findByCodeAndCategorySource(name, categorySource).map(categoryMapper::toDomain);
+    }
+
+    @Override
+    public List<Category> findAllAvailableForUser(UUID userId) {
+        return categoryJpaRepository.findAllAvailableForUser(
+                        userId,
+                        CategorySource.SYSTEM,
+                        CategoryStatus.ACTIVE
+                )
+                .stream()
+                .map(categoryMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public Optional<Category> findAvailableCategoryById(
+            UUID categoryId,
+            UUID userId
+    ) {
+        return categoryJpaRepository.findAvailableCategoryById(
+                categoryId,
+                userId,
+                CategorySource.SYSTEM,
+                CategoryStatus.ACTIVE
+        ).map(categoryMapper::toDomain);
     }
 }

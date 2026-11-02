@@ -47,7 +47,7 @@ public class CategoryEntity {
     @Enumerated(EnumType.STRING)
     private CategoryStatus status;
 
-    @Column(nullable = false, length = 50)
+    @Column(length = 50)
     private String code;
 
     @Enumerated(EnumType.STRING)

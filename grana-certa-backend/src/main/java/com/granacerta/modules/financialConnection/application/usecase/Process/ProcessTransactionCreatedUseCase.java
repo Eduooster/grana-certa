@@ -10,6 +10,8 @@ import com.granacerta.modules.financialConnection.application.usecase.ProcessTra
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
 import com.granacerta.modules.financialConnection.domain.exception.FinancialConnectionNotFoundException;
 import com.granacerta.modules.financialConnection.domain.repository.FinancialConnectionRepository;
+import com.granacerta.modules.invoice.domain.entity.Invoice;
+import com.granacerta.modules.invoice.domain.repository.InvoiceRepository;
 import com.granacerta.modules.transaction.domain.entity.Transaction;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -26,17 +28,19 @@ public class ProcessTransactionCreatedUseCase {
     private final FinancialTransactionProviderGateway transactionProvider;
     private final TransactionRepository transactionRepository;
     private final FinancialAccountRepository financialAccountRepository;
+    private final InvoiceRepository invoiceRepository;
     private final ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase;
 
     public ProcessTransactionCreatedUseCase(
             FinancialConnectionRepository financialConnectionRepository,
             FinancialTransactionProviderGateway transactionProvider,
-            TransactionRepository transactionRepository, FinancialAccountRepository financialAccountRepository, ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase
+            TransactionRepository transactionRepository, FinancialAccountRepository financialAccountRepository, InvoiceRepository invoiceRepository, ResolveTransactionCategoryUseCase resolveTransactionCategoryUseCase
     ) {
         this.financialConnectionRepository = financialConnectionRepository;
         this.transactionProvider = transactionProvider;
         this.transactionRepository = transactionRepository;
         this.financialAccountRepository = financialAccountRepository;
+        this.invoiceRepository = invoiceRepository;
         this.resolveTransactionCategoryUseCase = resolveTransactionCategoryUseCase;
     }
 
@@ -56,8 +60,8 @@ public class ProcessTransactionCreatedUseCase {
                         );
 
         List<ExternalTransaction> transactions =
-                transactionProvider.getCreatedTransactions(
-                        command.createdTransactionsLink()
+                transactionProvider.fetchTransactions(
+                        command.accountId()
                 );
         int savedCount = 0;
         int skippedCount = 0;
@@ -65,10 +69,25 @@ public class ProcessTransactionCreatedUseCase {
         for (ExternalTransaction externalTransaction : transactions) {
 
 
+            log.info("Processing webhook transaction externalId={} accountId={} providerAccountId={} externalInvoiceId={}",
+                    externalTransaction.externalId(), account.getId(),
+                    externalTransaction.accountExternalId(), externalTransaction.externalInvoiceId());
+
             if (transactionRepository.existsByAccountIdAndExternalId(
                     account.getId(), externalTransaction.externalId()
             )) {
-
+                transactionRepository.findByExternalId(externalTransaction.externalId())
+                        .filter(transaction -> transaction.getAccountId().equals(account.getId()))
+                        .filter(transaction -> transaction.getInvoiceId() == null)
+                        .ifPresent(transaction -> {
+                            UUID resolvedInvoiceId = resolveInvoiceId(externalTransaction, account);
+                            if (resolvedInvoiceId != null) {
+                                transaction.setInvoiceId(resolvedInvoiceId);
+                                log.info("Backfilling invoice link for webhook transaction externalId={} invoiceId={}",
+                                        externalTransaction.externalId(), resolvedInvoiceId);
+                                transactionRepository.save(transaction);
+                            }
+                        });
                 skippedCount++;
                 continue;
             }
@@ -77,6 +96,8 @@ public class ProcessTransactionCreatedUseCase {
             UUID categoryId = resolveTransactionCategoryUseCase
                     .execute(externalTransaction.description())
                     .orElse(null);
+
+            UUID invoiceId = resolveInvoiceId(externalTransaction, account);
 
             Transaction transaction =
                     Transaction.createFromProvider(
@@ -87,8 +108,10 @@ public class ProcessTransactionCreatedUseCase {
                             externalTransaction.amount(),
                             externalTransaction.transactionDate(),
                             externalTransaction.description(),
-                            categoryId);
+                            categoryId,invoiceId,externalTransaction.transactionStatus());
 
+            log.info("Saving webhook transaction externalId={} externalInvoiceId={} resolvedInvoiceId={}",
+                    externalTransaction.externalId(), externalTransaction.externalInvoiceId(), transaction.getInvoiceId());
             transactionRepository.save(transaction);
             savedCount++;
 
@@ -98,5 +121,25 @@ public class ProcessTransactionCreatedUseCase {
 
         log.info("Finished execution of ProcessTransactionCreatedCommand. Saved: {}, Skipped (duplicates): {}",
                 savedCount, skippedCount);
+    }
+
+    private UUID resolveInvoiceId(ExternalTransaction externalTransaction, FinancialAccount account) {
+        if (externalTransaction.externalInvoiceId() == null) {
+            return null;
+        }
+
+        UUID invoiceId = invoiceRepository.findByExternalIdAndAccountId(
+                externalTransaction.externalInvoiceId(), account.getId())
+                .map(Invoice::getId)
+                .orElse(null);
+
+        if (invoiceId == null) {
+            log.info("Invoice not found for webhook transaction externalId={} externalInvoiceId={} accountId={}",
+                    externalTransaction.externalId(), externalTransaction.externalInvoiceId(), account.getId());
+        } else {
+            log.info("Resolved webhook invoice externalInvoiceId={} to internal invoiceId={} accountId={}",
+                    externalTransaction.externalInvoiceId(), invoiceId, account.getId());
+        }
+        return invoiceId;
     }
 }

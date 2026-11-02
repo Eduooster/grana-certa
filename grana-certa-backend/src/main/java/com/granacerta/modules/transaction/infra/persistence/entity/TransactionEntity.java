@@ -3,14 +3,15 @@ package com.granacerta.modules.transaction.infra.persistence.entity;
 
 
 import com.granacerta.modules.transaction.domain.enums.TransactionSource;
+import com.granacerta.modules.transaction.domain.enums.TransactionStatus;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
+import com.granacerta.modules.transaction.domain.enums.TransactionPurpose;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
@@ -43,6 +44,17 @@ import java.util.UUID;
                                 "account_id",
                                 "external_id"
                         }
+                ),
+                @UniqueConstraint(
+                        name = "uk_transaction_account_idempotency_key",
+                        columnNames = {"account_id", "idempotency_key"}
+                ),
+                @UniqueConstraint(
+                        name = "uk_transaction_recurrence_occurrence",
+                        columnNames = {
+                                "recurrence_id",
+                                "recurrence_occurrence_date"
+                        }
                 )
         }
 )
@@ -74,6 +86,10 @@ public class TransactionEntity {
     @Column(name = "type", nullable = false, length = 30)
     private TransactionType type;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "purpose", nullable = false, length = 30)
+    private TransactionPurpose purpose;
+
     @Column(name = "amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
@@ -90,8 +106,10 @@ public class TransactionEntity {
     @Column(name = "external_id", length = 255)
     private String externalId;
 
+    @Column(name = "idempotency_key")
+    private UUID idempotencyKey;
+
     @Column(name = "created_at", nullable = false)
-    @CreationTimestamp
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at")
@@ -100,6 +118,13 @@ public class TransactionEntity {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    @Column
+    @Enumerated(EnumType.STRING)
+    private TransactionStatus status;
+
+    @Column(name = "recurrence_occurrence_date")
+    private LocalDate recurrenceOccurrenceDate;
 
 
 

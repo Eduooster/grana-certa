@@ -2,6 +2,7 @@ package com.granacerta.modules.transfer.domain.entity;
 
 import com.granacerta.modules.transfer.application.usecase.CreateTransferCommand;
 import com.granacerta.modules.transfer.application.usecase.UpdateTransferCommand;
+import com.granacerta.modules.transfer.domain.exception.InvalidTransferException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -15,10 +16,14 @@ public class Transfer {
     private UUID destinationAccountId;
     private BigDecimal amount;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private LocalDateTime transferredAt;
     private boolean active = true;
 
     public static Transfer create(CreateTransferCommand command) {
+
+        validateAccounts(command.sourceAccountId(), command.destinationAccountId());
+        validateAmount(command.amount());
         Transfer transfer = new Transfer();
 
         transfer.userId = command.userId();
@@ -29,6 +34,37 @@ public class Transfer {
         transfer.transferredAt = LocalDateTime.now();
 
         return transfer;
+    }
+
+    private static void validateAccounts(
+            UUID sourceAccountId,
+            UUID destinationAccountId
+    ) {
+        if (sourceAccountId.equals(destinationAccountId)) {
+            throw new InvalidTransferException(
+                    "Source and destination accounts must be different"
+            );
+        }
+    }
+
+    private static void validateAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new InvalidTransferException(
+                    "Transfer amount must be greater than zero"
+            );
+        }
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public UUID getId() {
@@ -108,5 +144,14 @@ public class Transfer {
         if (command.amount() != null) {
             this.amount = command.amount();
         }
+    }
+
+    public void deactivate() {
+        if (!this.active) {
+            throw new IllegalStateException("Transfer is already inactive");
+        }
+
+        this.active = false;
+        this.updatedAt = LocalDateTime.now();
     }
 }

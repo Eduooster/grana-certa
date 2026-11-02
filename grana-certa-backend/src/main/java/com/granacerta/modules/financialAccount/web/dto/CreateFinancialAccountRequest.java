@@ -18,6 +18,7 @@ public record CreateFinancialAccountRequest(
 
         Integer closingDay,
 
-        Integer dueDay
+        Integer dueDay,
+        BigDecimal creditLimit
 ) {
 }

@@ -22,7 +22,7 @@ export default function TabsLayout() {
         options={{
           title: "Início",
            tabBarIcon: ({ color, size }) => (
-            <Feather name="home" size={size} color={color} />
+            <Feather name="home" size={size} color={typeof color === 'number' ? undefined : color ?? undefined} />
           ),
         }}
       />
@@ -32,7 +32,7 @@ export default function TabsLayout() {
         options={{
           title: "Planejar",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="calendar" size={size} color={color} />
+            <Feather name="calendar" size={size} color={typeof color === 'number' ? undefined : color ?? undefined} />
           ),
         }}
       />
@@ -42,7 +42,7 @@ export default function TabsLayout() {
         options={{
           title: "Metas",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="repeat" size={size} color={color} />
+            <Feather name="repeat" size={size} color={typeof color === 'number' ? undefined : color ?? undefined} />
           ),
         }}
       />
@@ -52,7 +52,7 @@ export default function TabsLayout() {
         options={{
           title: "Relatórios",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="bar-chart-2" size={size} color={color} />
+            <Feather name="bar-chart-2" size={size} color={typeof color === 'number' ? undefined : color ?? undefined} />
           ),
         }}
       />
@@ -62,7 +62,7 @@ export default function TabsLayout() {
         options={{
           title: "Perfil",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="user" size={size} color={color} />
+            <Feather name="user" size={size} color={typeof color === 'number' ? undefined : color ?? undefined} />
           ),
         }}
       />

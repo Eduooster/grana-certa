@@ -8,9 +8,12 @@ import com.granacerta.modules.transaction.domain.entity.Transaction;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
 import com.granacerta.modules.transfer.domain.entity.Transfer;
+import com.granacerta.modules.transfer.domain.exception.InvalidTransferException;
 import com.granacerta.modules.transfer.domain.repository.TransferRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 @Slf4j
 public class CreateTransferUseCase {
@@ -29,17 +32,55 @@ public class CreateTransferUseCase {
     @Transactional
     public CreateTransferResult execute(CreateTransferCommand command) {
 
-        FinancialAccount sourceAccount = financialAccountRepository
-                .findByIdAndUserIdAndActiveTrue(command.sourceAccountId(),command.userId(), FinancialAccountStatus.ACTIVE)
+        UUID sourceId = command.sourceAccountId();
+        UUID destinationId = command.destinationAccountId();
+
+        UUID firstId = sourceId.compareTo(destinationId) < 0
+                ? sourceId
+                : destinationId;
+
+        UUID secondId = sourceId.compareTo(destinationId) < 0
+                ? destinationId
+                : sourceId;
+
+        FinancialAccount firstAccount = financialAccountRepository
+                .findByIdAndUserIdAndStatusForUpdate(
+                        firstId,
+                        command.userId(),
+                        FinancialAccountStatus.ACTIVE
+                )
                 .orElseThrow(() ->
-                        new FinancialAccountNotFoundException("Destination account not found")
+                        new FinancialAccountNotFoundException(
+                                "Financial account not found"
+                        )
                 );
 
-        FinancialAccount destinationAccount = financialAccountRepository
-                .findByIdAndUserIdAndActiveTrue(command.destinationAccountId()  ,command.userId(), FinancialAccountStatus.ACTIVE)
+        FinancialAccount secondAccount = financialAccountRepository
+                .findByIdAndUserIdAndStatusForUpdate(
+                        secondId,
+                        command.userId(),
+                        FinancialAccountStatus.ACTIVE
+                )
                 .orElseThrow(() ->
-                        new FinancialAccountNotFoundException("Destination account not found")
+                        new FinancialAccountNotFoundException(
+                                "Financial account not found"
+                        )
                 );
+
+        FinancialAccount sourceAccount = sourceId.equals(firstId)
+                ? firstAccount
+                : secondAccount;
+
+        FinancialAccount destinationAccount = destinationId.equals(firstId)
+                ? firstAccount
+                : secondAccount;
+
+        if (!sourceAccount.supportsTransfer()
+                || !destinationAccount.supportsTransfer()) {
+            throw new InvalidTransferException(
+                    "Transfers are not allowed for credit accounts"
+            );
+        }
 
 
         Transfer transfer = Transfer.create(command);

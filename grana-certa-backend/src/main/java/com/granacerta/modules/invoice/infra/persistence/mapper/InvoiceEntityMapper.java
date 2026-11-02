@@ -6,7 +6,7 @@ import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "spring")
 public interface InvoiceEntityMapper {
-    InvoiceEntity toEntity(Invoice   invoiceEntity);
-    Invoice toDomain(InvoiceEntity
-                     invoiceEntity);
+    InvoiceEntity toEntity(Invoice invoice);
+
+    Invoice toDomain(InvoiceEntity invoice);
 }

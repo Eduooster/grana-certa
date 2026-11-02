@@ -16,11 +16,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 
 import org.mockito.InOrder;
-import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -39,7 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;import org.junit.jupiter.api.BeforeEach;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CreateTransferUseCaseTest {
@@ -82,12 +82,13 @@ class CreateTransferUseCaseTest {
         );
     }
 
-    @Test
-    void shouldCreateTransferSuccessfully() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCreateTransferSuccessfully(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
         UUID transferId = UUID.randomUUID();
 
         BigDecimal amount = new BigDecimal("500.00");
@@ -99,18 +100,20 @@ class CreateTransferUseCaseTest {
                 amount
         );
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 sourceAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(sourceAccount));
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 destinationAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(destinationAccount));
 
+        when(sourceAccount.supportsTransfer()).thenReturn(true);
+        when(destinationAccount.supportsTransfer()).thenReturn(true);
         when(sourceAccount.getId()).thenReturn(sourceAccountId);
         when(destinationAccount.getId()).thenReturn(destinationAccountId);
 
@@ -171,6 +174,7 @@ class CreateTransferUseCaseTest {
                     .thenReturn(income);
 
             CreateTransferResult result = useCase.execute(command);
+            verifyLockOrder(userId, sourceAccountId, destinationAccountId, false);
 
             assertNotNull(result);
             assertEquals(transferId, result.id());
@@ -200,12 +204,13 @@ class CreateTransferUseCaseTest {
         }
     }
 
-    @Test
-    void shouldThrowWhenSourceAccountDoesNotExist() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldThrowWhenSourceAccountDoesNotExist(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
 
         CreateTransferCommand command = new CreateTransferCommand(
                 userId,
@@ -214,23 +219,25 @@ class CreateTransferUseCaseTest {
                 new BigDecimal("500.00")
         );
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 sourceAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.empty());
+
+        if (!sourceFirst) {
+            when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
+                    destinationAccountId, userId, FinancialAccountStatus.ACTIVE))
+                    .thenReturn(Optional.of(destinationAccount));
+        }
 
         assertThrows(
                 FinancialAccountNotFoundException.class,
                 () -> useCase.execute(command)
         );
 
-        verify(financialAccountRepository, never())
-                .findByIdAndUserIdAndActiveTrue(
-                        destinationAccountId,
-                        userId,
-                        FinancialAccountStatus.ACTIVE
-                );
+        verifyLockOrder(userId, sourceAccountId, destinationAccountId, sourceFirst);
+        verify(financialAccountRepository, never()).save(any());
 
         verify(transferRepository, never()).save(any());
         verify(transactionRepository, never()).save(any());
@@ -238,12 +245,13 @@ class CreateTransferUseCaseTest {
         verify(destinationAccount, never()).applyCredit(any());
     }
 
-    @Test
-    void shouldThrowWhenDestinationAccountDoesNotExist() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldThrowWhenDestinationAccountDoesNotExist(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
 
         CreateTransferCommand command = new CreateTransferCommand(
                 userId,
@@ -252,13 +260,13 @@ class CreateTransferUseCaseTest {
                 new BigDecimal("500.00")
         );
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                sourceAccountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(sourceAccount));
+        if (sourceFirst) {
+            when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
+                    sourceAccountId, userId, FinancialAccountStatus.ACTIVE))
+                    .thenReturn(Optional.of(sourceAccount));
+        }
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 destinationAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
@@ -269,6 +277,7 @@ class CreateTransferUseCaseTest {
                 () -> useCase.execute(command)
         );
 
+        verifyLockOrder(userId, sourceAccountId, destinationAccountId, !sourceFirst);
         verify(transferRepository, never()).save(any());
         verify(transactionRepository, never()).save(any());
 
@@ -279,12 +288,13 @@ class CreateTransferUseCaseTest {
                 .save(any(FinancialAccount.class));
     }
 
-    @Test
-    void shouldCreateTransferBeforeCreatingTransactions() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCreateTransferBeforeCreatingTransactions(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
         UUID transferId = UUID.randomUUID();
 
         BigDecimal amount = new BigDecimal("300.00");
@@ -296,18 +306,20 @@ class CreateTransferUseCaseTest {
                 amount
         );
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 sourceAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(sourceAccount));
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 destinationAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(destinationAccount));
 
+        when(sourceAccount.supportsTransfer()).thenReturn(true);
+        when(destinationAccount.supportsTransfer()).thenReturn(true);
         when(sourceAccount.getId()).thenReturn(sourceAccountId);
         when(destinationAccount.getId()).thenReturn(destinationAccountId);
         when(sourceAccount.getName()).thenReturn("Conta A");
@@ -351,6 +363,7 @@ class CreateTransferUseCaseTest {
             );
 
             useCase.execute(command);
+            verifyLockOrder(userId, sourceAccountId, destinationAccountId, false);
 
             inOrder.verify(transferRepository).save(transfer);
 
@@ -365,12 +378,13 @@ class CreateTransferUseCaseTest {
         }
     }
 
-    @Test
-    void shouldCreateExpenseTransactionForSourceAccount() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCreateExpenseTransactionForSourceAccount(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
         UUID transferId = UUID.randomUUID();
 
         BigDecimal amount = new BigDecimal("200.00");
@@ -385,18 +399,20 @@ class CreateTransferUseCaseTest {
         LocalDateTime transferredAt =
                 LocalDateTime.of(2026, 9, 22, 10, 0);
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 sourceAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(sourceAccount));
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 destinationAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(destinationAccount));
 
+        when(sourceAccount.supportsTransfer()).thenReturn(true);
+        when(destinationAccount.supportsTransfer()).thenReturn(true);
         when(sourceAccount.getId()).thenReturn(sourceAccountId);
         when(destinationAccount.getId()).thenReturn(destinationAccountId);
         when(sourceAccount.getName()).thenReturn("Conta A");
@@ -444,6 +460,7 @@ class CreateTransferUseCaseTest {
                     .thenReturn(income);
 
             useCase.execute(command);
+            verifyLockOrder(userId, sourceAccountId, destinationAccountId, false);
 
             mockedTransaction.verify(() ->
                     Transaction.createTransferTransaction(
@@ -459,12 +476,13 @@ class CreateTransferUseCaseTest {
         }
     }
 
-    @Test
-    void shouldCreateIncomeTransactionForDestinationAccount() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCreateIncomeTransactionForDestinationAccount(boolean sourceFirst) {
 
         UUID userId = UUID.randomUUID();
-        UUID sourceAccountId = UUID.randomUUID();
-        UUID destinationAccountId = UUID.randomUUID();
+        UUID sourceAccountId = new UUID(0, sourceFirst ? 1 : 2);
+        UUID destinationAccountId = new UUID(0, sourceFirst ? 2 : 1);
         UUID transferId = UUID.randomUUID();
 
         BigDecimal amount = new BigDecimal("200.00");
@@ -479,18 +497,20 @@ class CreateTransferUseCaseTest {
         LocalDateTime transferredAt =
                 LocalDateTime.of(2026, 9, 22, 10, 0);
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 sourceAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(sourceAccount));
 
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
                 destinationAccountId,
                 userId,
                 FinancialAccountStatus.ACTIVE
         )).thenReturn(Optional.of(destinationAccount));
 
+        when(sourceAccount.supportsTransfer()).thenReturn(true);
+        when(destinationAccount.supportsTransfer()).thenReturn(true);
         when(sourceAccount.getId()).thenReturn(sourceAccountId);
         when(destinationAccount.getId()).thenReturn(destinationAccountId);
         when(sourceAccount.getName()).thenReturn("Conta A");
@@ -538,6 +558,7 @@ class CreateTransferUseCaseTest {
                     .thenReturn(income);
 
             useCase.execute(command);
+            verifyLockOrder(userId, sourceAccountId, destinationAccountId, false);
 
             mockedTransaction.verify(() ->
                     Transaction.createTransferTransaction(
@@ -550,6 +571,20 @@ class CreateTransferUseCaseTest {
                             "Transferência recebida de Conta A"
                     )
             );
+        }
+    }
+    private void verifyLockOrder(UUID userId, UUID sourceId, UUID destinationId, boolean firstMissing) {
+        UUID first = sourceId.compareTo(destinationId) < 0 ? sourceId : destinationId;
+        UUID second = sourceId.compareTo(destinationId) < 0 ? destinationId : sourceId;
+        InOrder locks = inOrder(financialAccountRepository);
+        locks.verify(financialAccountRepository).findByIdAndUserIdAndStatusForUpdate(
+                first, userId, FinancialAccountStatus.ACTIVE);
+        if (firstMissing) {
+            verify(financialAccountRepository, never()).findByIdAndUserIdAndStatusForUpdate(
+                    second, userId, FinancialAccountStatus.ACTIVE);
+        } else {
+            locks.verify(financialAccountRepository).findByIdAndUserIdAndStatusForUpdate(
+                    second, userId, FinancialAccountStatus.ACTIVE);
         }
     }
 }

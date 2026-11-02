@@ -41,6 +41,9 @@ public class TransferEntity {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column (name= "update_at")
+    private LocalDateTime updatedAt;
+
     @Column(name = "transferred_at", nullable = false)
     private LocalDateTime transferredAt;
 

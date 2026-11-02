@@ -3,7 +3,7 @@ package com.granacerta.modules.financialConnection.application.usecase.Process;
 import com.granacerta.modules.financialConnection.application.gateway.FinancialConnectionProviderGateway;
 import com.granacerta.modules.financialConnection.application.service.FinancialConnectionApplicationService;
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.ExternalFinancialConnection;
+import com.granacerta.modules.financialConnection.infra.external.pluggy.client.dto.ExternalFinancialConnection;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,10 +39,6 @@ public class ProcessFinancialConnectionCreatedUseCase {
 
 
 
-            //ver se mantem esse mapper aqui, ou mapear no gateway
-
-
-
 
          FinancialConnection connection= financialConnectionService.getOrCreate(
                     externalConnection.externalId(),
@@ -52,7 +48,8 @@ public class ProcessFinancialConnectionCreatedUseCase {
                     externalConnection.institutionImageUrl(),
                     externalConnection.health(),
                     externalConnection.type(),
-                   externalConnection.connectionExecutionResult()
+                   externalConnection.connectionExecutionResult(),
+                 externalConnection.financialConnectionStatus()
 
 
             );

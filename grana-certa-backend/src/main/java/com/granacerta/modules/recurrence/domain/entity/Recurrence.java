@@ -1,13 +1,16 @@
 package com.granacerta.modules.recurrence.domain.entity;
 
-import com.granacerta.modules.recurrence.application.usecase.CreateRecurrenceCommand;
+import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceCommand;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceFrequency;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceStatus;
+import com.granacerta.modules.recurrence.domain.exception.InvalidRecurrenceConfigurationException;
+import com.granacerta.modules.recurrence.domain.exception.InvalidRecurrenceStateException;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -35,22 +38,59 @@ public class Recurrence {
     private LocalDate nextOccurrence;
     public static Recurrence create(CreateRecurrenceCommand command) {
 
+        Objects.requireNonNull(command, "Command is required");
+
+        Objects.requireNonNull(command.userId(), "User ID is required");
+        Objects.requireNonNull(command.accountId(), "Account ID is required");
+        Objects.requireNonNull(command.type(), "Transaction type is required");
+        Objects.requireNonNull(command.frequency(), "Frequency is required");
+        Objects.requireNonNull(command.startDate(), "Start date is required");
+
+        if (command.amount() == null
+                || command.amount().signum() <= 0) {
+            throw new InvalidRecurrenceConfigurationException(
+                    "Recurrence amount must be greater than zero"
+            );
+        }
+
+        if (command.interval() == null
+                || command.interval() <= 0) {
+            throw new InvalidRecurrenceConfigurationException(
+                    "Recurrence interval must be greater than zero"
+            );
+        }
+
+        if (command.endDate() != null
+                && command.endDate().isBefore(command.startDate())) {
+            throw new InvalidRecurrenceConfigurationException(
+                    "End date cannot be before start date"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
         Recurrence recurrence = new Recurrence();
 
         recurrence.userId = command.userId();
         recurrence.accountId = command.accountId();
         recurrence.categoryId = command.categoryId();
+
         recurrence.type = command.type();
         recurrence.amount = command.amount();
+
         recurrence.startDate = command.startDate();
         recurrence.endDate = command.endDate();
+
         recurrence.frequency = command.frequency();
         recurrence.intervalValue = command.interval();
+
         recurrence.description = command.description();
+
         recurrence.status = RecurrenceStatus.ACTIVE;
-        recurrence.createdAt = LocalDateTime.now();
-        recurrence.updatedAt = LocalDateTime.now();
-        recurrence.nextOccurrence = command.startDate() ;
+        recurrence.nextOccurrence = command.startDate();
+
+        recurrence.createdAt = now;
+        recurrence.updatedAt = now;
 
         return recurrence;
     }
@@ -182,6 +222,8 @@ public class Recurrence {
         return updatedAt;
     }
 
+
+
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
@@ -197,5 +239,91 @@ public class Recurrence {
     @Override
     public int hashCode() {
         return Objects.hash(id);
+    }
+
+    public boolean isDueOn(LocalDate date) {
+        return status == RecurrenceStatus.ACTIVE
+                && nextOccurrence != null
+                && !nextOccurrence.isAfter(date);
+    }
+
+    public void advanceOccurrence() {
+        if (status != RecurrenceStatus.ACTIVE) {
+            throw new IllegalStateException(
+                    "Only active recurrences can advance"
+            );
+        }
+
+        if (nextOccurrence == null) {
+            throw new IllegalStateException(
+                    "Next occurrence is required"
+            );
+        }
+        LocalDate next = calculateNextOccurrence(nextOccurrence);
+
+        if (!next.isAfter(nextOccurrence)) {
+            throw new IllegalStateException(
+                    "Next occurrence must be after current occurrence"
+            );
+        }
+
+
+        if (endDate != null && next.isAfter(endDate)) {
+            this.status = RecurrenceStatus.COMPLETED;
+            this.nextOccurrence = null;
+        } else {
+            this.nextOccurrence = next;
+        }
+
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void completeIfExpired() {
+        if (status == RecurrenceStatus.ACTIVE
+                && endDate != null
+                && nextOccurrence != null
+                && nextOccurrence.isAfter(endDate)) {
+
+            this.status = RecurrenceStatus.COMPLETED;
+            this.nextOccurrence = null;
+            this.updatedAt = LocalDateTime.now();
+        }
+    }
+
+    private LocalDate calculateNextOccurrence(LocalDate current) {
+        return switch (frequency) {
+            case DAILY -> current.plusDays(intervalValue);
+
+            case WEEKLY -> current.plusWeeks(intervalValue);
+
+            case MONTHLY -> {
+                YearMonth target = YearMonth.from(current)
+                        .plusMonths(intervalValue);
+
+                yield target.atDay(
+                        Math.min(startDate.getDayOfMonth(),
+                                target.lengthOfMonth())
+                );
+            }
+
+            case YEARLY -> {
+                YearMonth target = YearMonth.from(current)
+                        .plusYears(intervalValue);
+
+                yield target.atDay(
+                        Math.min(startDate.getDayOfMonth(),
+                                target.lengthOfMonth())
+                );
+            }
+        };
+    }
+
+    public void cancel() {
+        if (this.status != RecurrenceStatus.ACTIVE) {
+            throw new InvalidRecurrenceStateException("Only active recurrences can be cancelled");
+        }
+
+        this.status = RecurrenceStatus.INACTIVE;
+        this.nextOccurrence = null;
     }
 }

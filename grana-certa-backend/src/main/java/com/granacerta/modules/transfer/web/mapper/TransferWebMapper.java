@@ -14,7 +14,9 @@ import java.util.UUID;
 @Mapper(componentModel = "spring")
 public interface TransferWebMapper {
     CreateTransferCommand toCommand(CreateTransferRequest request, UUID userId);
-    UpdateTransferCommand toCommand(UpdateTransferRequest request, UUID transferId);
+
 
     CreateTransferResponse toResponse(CreateTransferResult result);
+
+    UpdateTransferCommand toCommand(UUID userId, UpdateTransferRequest request, UUID id);
 }

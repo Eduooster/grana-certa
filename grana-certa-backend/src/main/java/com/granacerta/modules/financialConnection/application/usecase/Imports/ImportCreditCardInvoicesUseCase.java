@@ -63,11 +63,6 @@ public class ImportCreditCardInvoicesUseCase {
             List<ExternalInvoice> externalInvoices =
                     financialAccountProviderGateway.fetchInvoices(account.getExternalId());
 
-            log.info(
-                    "Found {} external invoices for account {}",
-                    externalInvoices.size(),
-                    account.getId()
-            );
 
             for (ExternalInvoice externalInvoice : externalInvoices) {
 
@@ -95,11 +90,6 @@ public class ImportCreditCardInvoicesUseCase {
             }
         }
 
-        log.info(
-                "Invoice import completed. Created: {}, updated: {}",
-                created,
-                updated
-        );
     }
 
 }

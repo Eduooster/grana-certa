@@ -21,6 +21,7 @@ public class TranferController {
 
     private final CreateTransferUseCase createTransferUseCase;
     private final UpdateTransferUseCase updateTransferUseCase;
+    private final DeleteTransferUseCase deleteTransferUseCase;
     private final TransferWebMapper transferWebMapper;
 
     @PostMapping
@@ -38,14 +39,30 @@ public class TranferController {
     @PatchMapping("/{id}")
     public ResponseEntity<Void> update(
             @PathVariable UUID id,
-            @RequestBody UpdateTransferRequest request
+            @RequestBody UpdateTransferRequest request, @AuthenticationPrincipal CustomUserDetails  userDetails
     ) {
         UpdateTransferCommand command = transferWebMapper.toCommand(
+                userDetails.getUserId(),
 
                 request,id
         );
 
         updateTransferUseCase.execute(command);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{transferId}")
+    public ResponseEntity<Void> deleteTransfer(
+            @PathVariable UUID transferId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        DeleteTransferCommand command = new DeleteTransferCommand(
+                transferId,
+                userDetails.getUserId()
+        );
+
+        deleteTransferUseCase.execute(command);
 
         return ResponseEntity.noContent().build();
     }

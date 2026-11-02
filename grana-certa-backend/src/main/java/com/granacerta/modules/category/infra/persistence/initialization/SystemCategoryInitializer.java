@@ -1,8 +1,8 @@
 package com.granacerta.modules.category.infra.persistence.initialization;
 
 
-import com.granacerta.modules.category.domain.SystemCategoryCatalog;
-import com.granacerta.modules.category.domain.SystemCategoryDefinition;
+import com.granacerta.modules.category.application.services.SystemCategoryCatalog;
+import com.granacerta.modules.category.application.services.SystemCategoryDefinition;
 import com.granacerta.modules.category.domain.entity.Category;
 import com.granacerta.modules.category.domain.repository.CategoryRepository;
 import org.springframework.boot.ApplicationArguments;

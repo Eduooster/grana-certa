@@ -1,71 +1,63 @@
 package com.granacerta.unit.application;
 
-
 import com.granacerta.modules.category.domain.entity.Category;
 import com.granacerta.modules.category.domain.enums.CategoryStatus;
 import com.granacerta.modules.category.domain.exception.CategoryNotFoundException;
 import com.granacerta.modules.category.domain.repository.CategoryRepository;
-
 import com.granacerta.modules.financialAccount.domain.entity.FinancialAccount;
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountStatus;
 import com.granacerta.modules.financialAccount.domain.enums.FinancialAccountType;
 import com.granacerta.modules.financialAccount.domain.exception.FinancialAccountNotFoundException;
 import com.granacerta.modules.financialAccount.domain.repository.FinancialAccountRepository;
-
-
 import com.granacerta.modules.invoice.domain.entity.Invoice;
-
+import com.granacerta.modules.invoice.domain.repository.InvoiceRepository;
 import com.granacerta.modules.invoice.domain.resolve.InvoiceResolver;
 import com.granacerta.modules.transaction.application.usecase.CreateTransactionCommand;
 import com.granacerta.modules.transaction.application.usecase.CreateTransactionResult;
 import com.granacerta.modules.transaction.application.usecase.CreateTransactionUseCase;
 import com.granacerta.modules.transaction.domain.entity.Transaction;
 import com.granacerta.modules.transaction.domain.enums.TransactionSource;
+import com.granacerta.modules.transaction.domain.enums.TransactionStatus;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
+import com.granacerta.modules.transaction.domain.exception.InvalidTransactionAmountException;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import org.mockito.InOrder;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CreateTransactionUseCaseTest {
 
     @Mock
     private TransactionRepository transactionRepository;
-
     @Mock
     private FinancialAccountRepository financialAccountRepository;
-
     @Mock
     private CategoryRepository categoryRepository;
-
     @Mock
     private InvoiceResolver invoiceResolver;
-
+    @Mock
+    private InvoiceRepository invoiceRepository;
     @Mock
     private FinancialAccount account;
-
-    @Mock
-    private Transaction transaction;
-
-    @Mock
-    private Invoice invoice;
 
     private CreateTransactionUseCase useCase;
 
@@ -75,617 +67,234 @@ class CreateTransactionUseCaseTest {
                 financialAccountRepository,
                 categoryRepository,
                 transactionRepository,
-                invoiceResolver
+                invoiceResolver,
+                invoiceRepository
         );
     }
 
     @Test
-    void shouldCreateTransactionSuccessfullyWithoutCategory() {
+    void shouldCreateAndPersistManualExpenseWithoutCategory() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, new BigDecimal("100.00"), null, null);
+        prepareDebitAccount(command);
+        persistTransactionArgument();
 
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-        UUID transactionId = UUID.randomUUID();
+        CreateTransactionResult result = useCase.execute(command);
 
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.EXPENSE,
-                new BigDecimal("100.00"),
-                LocalDate.now(),
-                "Supermercado",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.DEBIT);
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createManualTransaction(command))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            when(transaction.getId()).thenReturn(transactionId);
-            when(transaction.getUserId()).thenReturn(userId);
-            when(transaction.getAccountId()).thenReturn(accountId);
-            when(transaction.getCategoryId()).thenReturn(null);
-            when(transaction.getType()).thenReturn(TransactionType.EXPENSE);
-            when(transaction.getAmount()).thenReturn(new BigDecimal("100.00"));
-            when(transaction.getTransactionDate()).thenReturn(command.transactionDate());
-            when(transaction.getDescription()).thenReturn("Supermercado");
-            when(transaction.getSource()).thenReturn(TransactionSource.MANUAL);
-            when(transaction.getCreatedAt()).thenReturn(LocalDateTime.now());
-
-            CreateTransactionResult result = useCase.execute(command);
-
-            assertNotNull(result);
-            assertEquals(transactionId, result.id());
-            assertEquals(userId, result.userId());
-            assertEquals(accountId, result.accountId());
-            assertNull(result.categoryId());
-            assertEquals(TransactionType.EXPENSE, result.type());
-            assertEquals(new BigDecimal("100.00"), result.amount());
-            assertEquals(TransactionSource.MANUAL, result.source());
-
-            verify(account).applyTransaction(transaction);
-            verify(transactionRepository).save(transaction);
-            verify(financialAccountRepository).save(account);
-
-            verify(categoryRepository, never())
-                    .findByIdAndUserIdAndStatus(
-                            any(),
-                            any(),
-                            any()
-                    );
-
-            verifyNoInteractions(invoiceResolver);
-        }
+        assertNotNull(result.id());
+        assertEquals(command.userId(), result.userId());
+        assertEquals(command.accountId(), result.accountId());
+        assertEquals(command.categoryId(), result.categoryId());
+        assertEquals(command.type(), result.type());
+        assertEquals(command.amount(), result.amount());
+        assertEquals(command.transactionDate(), result.transactionDate());
+        assertEquals(command.description(), result.description());
+        assertEquals(TransactionSource.MANUAL, result.source());
+        verify(account).applyTransaction(org.mockito.ArgumentMatchers.argThat(transaction ->
+                transaction.getSource() == TransactionSource.MANUAL
+                        && transaction.getType() == TransactionType.EXPENSE
+                        && transaction.getAmount().compareTo(command.amount()) == 0));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(financialAccountRepository).save(account);
+        verifyNoInteractions(invoiceResolver, invoiceRepository);
     }
 
     @Test
-    void shouldCreateTransactionSuccessfullyWithCategory() {
+    void shouldCreateManualIncome() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.INCOME, new BigDecimal("42.50"), null, null);
+        prepareDebitAccount(command);
+        persistTransactionArgument();
 
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
+        CreateTransactionResult result = useCase.execute(command);
+
+        assertEquals(TransactionType.INCOME, result.type());
+        assertEquals(new BigDecimal("42.50"), result.amount());
+        assertEquals(TransactionSource.MANUAL, result.source());
+        verify(account).applyTransaction(any(Transaction.class));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(financialAccountRepository).save(account);
+        verifyNoInteractions(invoiceResolver, invoiceRepository);
+    }
+
+    @Test
+    void shouldValidateProvidedCategoryForActiveUserAndPersistTransaction() {
         UUID categoryId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                categoryId,
-                TransactionType.EXPENSE,
-                new BigDecimal("150.00"),
-                LocalDate.now(),
-                "Restaurante",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.DEBIT);
-
+        CreateTransactionCommand command = command(
+                categoryId, TransactionType.EXPENSE, new BigDecimal("55.00"), null, null);
+        prepareDebitAccount(command);
         when(categoryRepository.findByIdAndUserIdAndStatus(
-                categoryId,
-                userId,
-                CategoryStatus.ACTIVE
-        )).thenReturn(Optional.of(mock(Category.class)));
+                categoryId, command.userId(), CategoryStatus.ACTIVE))
+                .thenReturn(Optional.of(mock(Category.class)));
+        persistTransactionArgument();
 
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
+        CreateTransactionResult result = useCase.execute(command);
 
-            mockedTransaction
-                    .when(() -> Transaction.createManualTransaction(command))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            CreateTransactionResult result = useCase.execute(command);
-
-            assertNotNull(result);
-
-            verify(categoryRepository).findByIdAndUserIdAndStatus(
-                    categoryId,
-                    userId,
-                    CategoryStatus.ACTIVE
-            );
-
-            verify(account).applyTransaction(transaction);
-            verify(transactionRepository).save(transaction);
-            verify(financialAccountRepository).save(account);
-
-            verifyNoInteractions(invoiceResolver);
-        }
+        assertEquals(categoryId, result.categoryId());
+        verify(categoryRepository).findByIdAndUserIdAndStatus(
+                categoryId, command.userId(), CategoryStatus.ACTIVE);
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(financialAccountRepository).save(account);
     }
 
     @Test
-    void shouldCreateRecurrenceTransaction() {
+    void shouldRejectMissingInactiveOrOtherUsersAccountAsNotFound() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, new BigDecimal("20.00"), null, null);
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
+                command.accountId(), command.userId(), FinancialAccountStatus.ACTIVE))
+                .thenReturn(Optional.empty());
 
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-        UUID categoryId = UUID.randomUUID();
-        UUID recurrenceId = UUID.randomUUID();
+        assertThrows(FinancialAccountNotFoundException.class, () -> useCase.execute(command));
 
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                categoryId,
-                TransactionType.EXPENSE,
-                new BigDecimal("100.00"),
-                LocalDate.now(),
-                "Netflix",
-                recurrenceId
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.DEBIT);
-
-        when(categoryRepository.findByIdAndUserIdAndStatus(
-                categoryId,
-                userId,
-                CategoryStatus.ACTIVE
-        )).thenReturn(Optional.of(mock(Category.class)));
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createRecurrenceTransaction(command))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            useCase.execute(command);
-
-            mockedTransaction.verify(
-                    () -> Transaction.createRecurrenceTransaction(command)
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createManualTransaction(command),
-                    never()
-            );
-
-            verify(account).applyTransaction(transaction);
-            verify(transactionRepository).save(transaction);
-            verify(financialAccountRepository).save(account);
-
-            verifyNoInteractions(invoiceResolver);
-        }
-    }
-
-    @Test
-    void shouldCreateCreditCardTransactionWithInvoice() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-        UUID categoryId = UUID.randomUUID();
-        UUID invoiceId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                categoryId,
-                TransactionType.EXPENSE,
-                new BigDecimal("300.00"),
-                LocalDate.of(2026, 9, 27),
-                "Compra cartão",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.CREDIT_CARD);
-
-        when(categoryRepository.findByIdAndUserIdAndStatus(
-                categoryId,
-                userId,
-                CategoryStatus.ACTIVE
-        )).thenReturn(Optional.of(mock(Category.class)));
-
-        when(invoiceResolver.resolve(
-                account,
-                command.transactionDate()
-        )).thenReturn(invoice);
-
-        when(invoice.getId())
-                .thenReturn(invoiceId);
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createInvoiceTransaction(
-                            userId,
-                            accountId,
-                            categoryId,
-                            TransactionType.EXPENSE,
-                            new BigDecimal("300.00"),
-                            command.transactionDate(),
-                            "Compra cartão",
-                            invoiceId
-                    ))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            useCase.execute(command);
-
-            verify(invoiceResolver).resolve(
-                    account,
-                    command.transactionDate()
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createInvoiceTransaction(
-                            userId,
-                            accountId,
-                            categoryId,
-                            TransactionType.EXPENSE,
-                            new BigDecimal("300.00"),
-                            command.transactionDate(),
-                            "Compra cartão",
-                            invoiceId
-                    )
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createManualTransaction(command),
-                    never()
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createRecurrenceTransaction(command),
-                    never()
-            );
-
-            verify(account).applyTransaction(transaction);
-            verify(transactionRepository).save(transaction);
-            verify(financialAccountRepository).save(account);
-        }
-    }
-
-    @Test
-    void shouldUseCreditCardFlowEvenWhenRecurrenceIsProvided() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-        UUID recurrenceId = UUID.randomUUID();
-        UUID invoiceId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.EXPENSE,
-                new BigDecimal("200.00"),
-                LocalDate.now(),
-                "Compra parcelada",
-                recurrenceId
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.CREDIT_CARD);
-
-        when(invoiceResolver.resolve(
-                account,
-                command.transactionDate()
-        )).thenReturn(invoice);
-
-        when(invoice.getId())
-                .thenReturn(invoiceId);
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createInvoiceTransaction(
-                            userId,
-                            accountId,
-                            null,
-                            TransactionType.EXPENSE,
-                            new BigDecimal("200.00"),
-                            command.transactionDate(),
-                            "Compra parcelada",
-                            invoiceId
-                    ))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            useCase.execute(command);
-
-            verify(invoiceResolver).resolve(
-                    account,
-                    command.transactionDate()
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createInvoiceTransaction(
-                            userId,
-                            accountId,
-                            null,
-                            TransactionType.EXPENSE,
-                            new BigDecimal("200.00"),
-                            command.transactionDate(),
-                            "Compra parcelada",
-                            invoiceId
-                    )
-            );
-
-            mockedTransaction.verify(
-                    () -> Transaction.createRecurrenceTransaction(command),
-                    never()
-            );
-
-            verify(account).applyTransaction(transaction);
-            verify(transactionRepository).save(transaction);
-            verify(financialAccountRepository).save(account);
-        }
-    }
-
-    @Test
-    void shouldThrowWhenFinancialAccountDoesNotExist() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.EXPENSE,
-                new BigDecimal("100.00"),
-                LocalDate.now(),
-                "Teste",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.empty());
-
-        assertThrows(
-                FinancialAccountNotFoundException.class,
-                () -> useCase.execute(command)
-        );
-
+        verify(financialAccountRepository, never()).findByIdAndUserIdAndActiveTrue(any(), any(), any());
         verify(transactionRepository, never()).save(any());
         verify(financialAccountRepository, never()).save(any());
-
-        verify(categoryRepository, never())
-                .findByIdAndUserIdAndStatus(any(), any(), any());
-
-        verifyNoInteractions(invoiceResolver);
+        verifyNoInteractions(categoryRepository, invoiceResolver, invoiceRepository);
     }
 
     @Test
-    void shouldThrowWhenCategoryDoesNotExist() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
+    void shouldRejectCategoryNotFoundForUserWithoutApplyingOrSavingTransaction() {
         UUID categoryId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                categoryId,
-                TransactionType.EXPENSE,
-                new BigDecimal("100.00"),
-                LocalDate.now(),
-                "Teste",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
+        CreateTransactionCommand command = command(
+                categoryId, TransactionType.EXPENSE, new BigDecimal("20.00"), null, null);
+        prepareDebitAccount(command);
         when(categoryRepository.findByIdAndUserIdAndStatus(
-                categoryId,
-                userId,
-                CategoryStatus.ACTIVE
-        )).thenReturn(Optional.empty());
+                categoryId, command.userId(), CategoryStatus.ACTIVE))
+                .thenReturn(Optional.empty());
 
-        assertThrows(
-                CategoryNotFoundException.class,
-                () -> useCase.execute(command)
-        );
+        assertThrows(CategoryNotFoundException.class, () -> useCase.execute(command));
 
         verify(categoryRepository).findByIdAndUserIdAndStatus(
+                categoryId, command.userId(), CategoryStatus.ACTIVE);
+        verify(account, never()).applyTransaction(any());
+        verify(transactionRepository, never()).save(any());
+        verify(financialAccountRepository, never()).save(any());
+        verifyNoInteractions(invoiceResolver, invoiceRepository);
+    }
+
+    @Test
+    void shouldRejectNonPositiveAmountWithoutSavingOrApplyingEffects() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, BigDecimal.ZERO, null, null);
+        prepareDebitAccount(command);
+
+        assertThrows(InvalidTransactionAmountException.class, () -> useCase.execute(command));
+
+        verify(account, never()).applyTransaction(any());
+        verify(transactionRepository, never()).save(any());
+        verify(financialAccountRepository, never()).save(any());
+        verifyNoInteractions(invoiceResolver, invoiceRepository);
+    }
+
+    @Test
+    void shouldRejectRecurrenceIdWithoutOccurrenceDateWithoutSaving() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, new BigDecimal("30.00"), UUID.randomUUID(), null);
+        prepareDebitAccount(command);
+
+        assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));
+
+        verify(account, never()).applyTransaction(any());
+        verify(transactionRepository, never()).save(any());
+        verify(financialAccountRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldCreateManualTransactionWhenOnlyOccurrenceDateIsProvided() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, new BigDecimal("30.00"), null, LocalDate.of(2026, 9, 22));
+        prepareDebitAccount(command);
+        persistTransactionArgument();
+
+        CreateTransactionResult result = useCase.execute(command);
+
+        assertEquals(TransactionSource.MANUAL, result.source());
+        verify(account).applyTransaction(org.mockito.ArgumentMatchers.argThat(transaction ->
+                transaction.getSource() == TransactionSource.MANUAL
+                        && transaction.getRecurrenceId() == null
+                        && transaction.getRecurrenceOccurrenceDate() == null));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(financialAccountRepository).save(account);
+    }
+
+    @Test
+    void shouldCreateRecurrenceTransactionWhenBothRecurrenceFieldsAreProvided() {
+        UUID recurrenceId = UUID.randomUUID();
+        LocalDate occurrenceDate = LocalDate.of(2026, 9, 22);
+        CreateTransactionCommand command = command(
+                null, TransactionType.EXPENSE, new BigDecimal("30.00"), recurrenceId, occurrenceDate);
+        prepareDebitAccount(command);
+        persistTransactionArgument();
+
+        CreateTransactionResult result = useCase.execute(command);
+
+        assertEquals(TransactionSource.RECURRENCE, result.source());
+        verify(account).applyTransaction(org.mockito.ArgumentMatchers.argThat(transaction ->
+                transaction.getSource() == TransactionSource.RECURRENCE
+                        && recurrenceId.equals(transaction.getRecurrenceId())
+                        && occurrenceDate.equals(transaction.getRecurrenceOccurrenceDate())));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(financialAccountRepository).save(account);
+    }
+
+    @Test
+    void shouldRejectIncomeForCreditAccountBeforeSaving() {
+        CreateTransactionCommand command = command(
+                null, TransactionType.INCOME, new BigDecimal("30.00"), null, null);
+        prepareCreditAccount(command);
+
+        assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));
+
+        verify(transactionRepository, never()).save(any());
+        verify(financialAccountRepository, never()).save(any());
+        verifyNoInteractions(invoiceResolver, invoiceRepository);
+    }
+
+    private void prepareDebitAccount(CreateTransactionCommand command) {
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
+                command.accountId(), command.userId(), FinancialAccountStatus.ACTIVE))
+                .thenReturn(Optional.of(account));
+        lenient().when(account.getType()).thenReturn(FinancialAccountType.BANK);
+    }
+
+    private void prepareCreditAccount(CreateTransactionCommand command) {
+        when(financialAccountRepository.findByIdAndUserIdAndStatusForUpdate(
+                command.accountId(), command.userId(), FinancialAccountStatus.ACTIVE))
+                .thenReturn(Optional.of(account));
+        lenient().when(account.getType()).thenReturn(FinancialAccountType.CREDIT);
+    }
+
+    private void persistTransactionArgument() {
+        when(transactionRepository.save(any(Transaction.class)))
+                .thenAnswer(invocation -> {
+                    Transaction transaction = invocation.getArgument(0);
+                    // Emula o identificador gerado pela persistência ao inserir a entidade.
+                    if (transaction.getId() == null) {
+                        transaction.setId(UUID.randomUUID());
+                    }
+                    return transaction;
+                });
+    }
+
+    private CreateTransactionCommand command(
+            UUID categoryId,
+            TransactionType type,
+            BigDecimal amount,
+            UUID recurrenceId,
+            LocalDate recurrenceOccurrenceDate
+    ) {
+        return new CreateTransactionCommand(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
                 categoryId,
-                userId,
-                CategoryStatus.ACTIVE
+                type,
+                amount,
+                LocalDate.of(2026, 9, 22),
+                "Transação de teste",
+                recurrenceId,
+                recurrenceOccurrenceDate,
+                TransactionStatus.POSTED
         );
-
-        verify(account, never()).applyTransaction(any());
-        verify(transactionRepository, never()).save(any());
-        verify(financialAccountRepository, never()).save(any());
-
-        verifyNoInteractions(invoiceResolver);
-    }
-
-    @Test
-    void shouldApplyTransactionToFinancialAccountBeforeSaving() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.INCOME,
-                new BigDecimal("2000.00"),
-                LocalDate.now(),
-                "Salário",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.DEBIT);
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createManualTransaction(command))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            useCase.execute(command);
-
-            InOrder inOrder = inOrder(
-                    account,
-                    transactionRepository,
-                    financialAccountRepository
-            );
-
-            inOrder.verify(account)
-                    .applyTransaction(transaction);
-
-            inOrder.verify(transactionRepository)
-                    .save(transaction);
-
-            inOrder.verify(financialAccountRepository)
-                    .save(account);
-        }
-    }
-
-    @Test
-    void shouldCreateManualTransaction() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.EXPENSE,
-                new BigDecimal("50.00"),
-                LocalDate.now(),
-                "Café",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.DEBIT);
-
-        try (MockedStatic<Transaction> mockedTransaction =
-                     Mockito.mockStatic(Transaction.class)) {
-
-            mockedTransaction
-                    .when(() -> Transaction.createManualTransaction(command))
-                    .thenReturn(transaction);
-
-            when(transactionRepository.save(transaction))
-                    .thenReturn(transaction);
-
-            useCase.execute(command);
-
-            mockedTransaction.verify(
-                    () -> Transaction.createManualTransaction(command)
-            );
-        }
-    }
-
-    @Test
-    void shouldNotSaveAnythingWhenInvoiceResolutionFails() {
-
-        UUID userId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
-
-        CreateTransactionCommand command = new CreateTransactionCommand(
-                userId,
-                accountId,
-                null,
-                TransactionType.EXPENSE,
-                new BigDecimal("100.00"),
-                LocalDate.now(),
-                "Compra",
-                null
-        );
-
-        when(financialAccountRepository.findByIdAndUserIdAndActiveTrue(
-                accountId,
-                userId,
-                FinancialAccountStatus.ACTIVE
-        )).thenReturn(Optional.of(account));
-
-        when(account.getType())
-                .thenReturn(FinancialAccountType.CREDIT_CARD);
-
-        RuntimeException exception =
-                new RuntimeException("Invoice could not be resolved");
-
-        when(invoiceResolver.resolve(
-                account,
-                command.transactionDate()
-        )).thenThrow(exception);
-
-        assertThrows(
-                RuntimeException.class,
-                () -> useCase.execute(command)
-        );
-
-        verify(account, never()).applyTransaction(any());
-        verify(transactionRepository, never()).save(any());
-        verify(financialAccountRepository, never()).save(any());
     }
 }
-

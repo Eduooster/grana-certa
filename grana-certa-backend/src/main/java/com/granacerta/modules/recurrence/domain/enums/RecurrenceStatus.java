@@ -1,5 +1,5 @@
 package com.granacerta.modules.recurrence.domain.enums;
 
 public enum RecurrenceStatus {
-    ACTIVE
+    ACTIVE,INACTIVE,COMPLETED
 }

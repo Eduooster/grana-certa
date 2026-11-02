@@ -21,17 +21,17 @@ export function ScreenHeader({
      
       <Pressable
         onPress={onProfilePress}
-        className="h-11 w-11 items-center justify-center rounded-full bg-violet-100"
+        className="h-11 w-11 items-center justify-center rounded-full bg-appBorder"
         hitSlop={8}
       >
-        <Text className="text-base font-bold text-violet-700">
+        <Text className="text-base font-bold text-appPrimary">
           ED
         </Text>
       </Pressable>
 
      
       <Text
-        className="mx-3 flex-1 text-center text-xl font-bold text-slate-900"
+        className="text-xs font-semibold uppercase tracking-[1.8px] text-appPrimary"
         numberOfLines={1}
       >
         {title}
@@ -40,17 +40,17 @@ export function ScreenHeader({
      
       <Pressable
         onPress={onNotificationPress}
-        className="relative h-11 w-11 items-center justify-center rounded-full border border-slate-100 bg-white"
+        className="relative h-11 w-11 items-center justify-center rounded-full border border-appBorder bg-appSurface"
         hitSlop={8}
       >
         <Ionicons
           name="notifications-outline"
           size={22}
-          color="#475569"
+          color={colors.textSecondary}
         />
 
         {notificationCount > 0 && (
-          <View className="absolute right-0 top-0 min-h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1">
+          <View className="absolute right-0 top-0 min-h-4 min-w-4 items-center justify-center rounded-full px-1" style={{ backgroundColor: colors.danger }}>
             <Text className="text-[10px] font-bold text-white">
               {notificationCount > 9 ? "9+" : notificationCount}
             </Text>

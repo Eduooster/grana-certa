@@ -66,7 +66,7 @@ public class RecurrenceEntity {
     @Column(name = "end_date")
     private LocalDate endDate;
 
-    @Column(name = "next_occurrence", nullable = false)
+    @Column(name = "next_occurrence")
     private LocalDate nextOccurrence;
     @CreationTimestamp
 

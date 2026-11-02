@@ -10,7 +10,7 @@ export function CreateGoalButton({ onPress }: CreateGoalButtonProps) {
   return (
     <Pressable 
       onPress={onPress}
-      className="flex-row items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-4 active:opacity-70"
+      className="flex-row items-center justify-center rounded-2xl border border-dashed border-appBorder bg-appSurface py-4 active:opacity-70"
     >
       <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
       <Text 

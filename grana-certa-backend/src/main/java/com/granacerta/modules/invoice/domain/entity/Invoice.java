@@ -4,6 +4,8 @@ import com.granacerta.modules.financialAccount.domain.entity.FinancialAccount;
 import com.granacerta.modules.financialConnection.application.gateway.ExternalInvoice;
 import com.granacerta.modules.invoice.application.usecase.CreateInvoiceCommand;
 import com.granacerta.modules.invoice.domain.enums.InvoiceStatus;
+import com.granacerta.modules.invoice.domain.exception.InvalidInvoicePaymentException;
+import com.granacerta.modules.invoice.domain.exception.InvalidInvoiceStatusTransitionException;
 
 
 import java.math.BigDecimal;
@@ -38,21 +40,28 @@ public class Invoice {
 
 
     public static Invoice create(CreateInvoiceCommand command) {
+        if (command == null || command.openingDate() == null || command.closingDate() == null) {
+            throw new IllegalArgumentException("Manual invoices require opening and closing dates");
+        }
 
         Invoice invoice = new Invoice();
 
 
         invoice.accountId = command.accountId();
-        invoice.referenceMonth = command.referenceMonth();
-
         invoice.closingDate = command.closingDate();
         invoice.dueDate = command.dueDate();
         invoice.openingDate = command.openingDate();
+        if (invoice.dueDate == null) {
+            throw new IllegalArgumentException("Invoice due date is required");
+        }
+        invoice.referenceMonth = YearMonth.from(invoice.dueDate);
 
         invoice.status = InvoiceStatus.OPEN;
         invoice.createdAt = LocalDateTime.now();
         invoice.updatedAt = LocalDateTime.now();
-            invoice.setTotalAmount(command.totalAmount());
+        invoice.totalAmount = command.totalAmount();
+
+        invoice.validateCoreData();
 
         return invoice;
     }
@@ -61,6 +70,13 @@ public class Invoice {
             FinancialAccount account,
             ExternalInvoice externalInvoice
     ) {
+        if (account == null || account.getId() == null) {
+            throw new IllegalArgumentException("Financial account with an ID is required");
+        }
+        if (externalInvoice == null || externalInvoice.dueDate() == null) {
+            throw new IllegalArgumentException("External invoice due date is required");
+        }
+
         LocalDateTime now = LocalDateTime.now();
 
         Invoice invoice = new Invoice();
@@ -74,10 +90,12 @@ public class Invoice {
         invoice.setOpeningDate(null);
         invoice.setDueDate(externalInvoice.dueDate().toLocalDate());
         invoice.setExternalId(externalInvoice.externalId());
-        invoice.setStatus(InvoiceStatus.OPEN);
+        invoice.status = InvoiceStatus.OPEN;
         invoice.setCreatedAt(now);
         invoice.setUpdatedAt(now);
         invoice.setTotalAmount(externalInvoice.totalAmount());
+
+        invoice.validateCoreData();
 
         return invoice;
     }
@@ -88,6 +106,20 @@ public class Invoice {
 
     public void setTotalAmount(BigDecimal totalAmount) {
         this.totalAmount = totalAmount;
+    }
+
+    public void addPurchaseAmount(BigDecimal amount) {
+        if (status != InvoiceStatus.OPEN) {
+            throw new IllegalStateException("Only open invoices can receive purchases");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Purchase amount must be greater than zero");
+        }
+        if (totalAmount == null) {
+            throw new IllegalStateException("Invoice total amount is required before adding a purchase");
+        }
+        totalAmount = totalAmount.add(amount);
+        updatedAt = LocalDateTime.now();
     }
 
     public UUID getAccountId() {
@@ -152,8 +184,63 @@ public class Invoice {
         return status;
     }
 
-    public void setStatus(InvoiceStatus status) {
-        this.status = status;
+    public void transitionStatus(InvoiceStatus targetStatus) {
+        if (targetStatus == null) {
+            throw new IllegalArgumentException("Invoice target status is required");
+        }
+        if (targetStatus == status) {
+            return;
+        }
+        if (status == null) {
+            throw new IllegalStateException("Invoice current status is required");
+        }
+
+        boolean allowed = switch (status) {
+            case OPEN -> targetStatus == InvoiceStatus.CLOSED;
+            case CLOSED -> targetStatus == InvoiceStatus.PAID || targetStatus == InvoiceStatus.OVERDUE;
+            case OVERDUE -> targetStatus == InvoiceStatus.PAID;
+            case PAID -> false;
+        };
+
+        if (!allowed) {
+            throw new IllegalStateException("Invalid invoice status transition: " + status + " -> " + targetStatus);
+        }
+        if (targetStatus == InvoiceStatus.OVERDUE
+                && (dueDate == null || !dueDate.isBefore(LocalDate.now()))) {
+            throw new IllegalStateException("An invoice can become overdue only after its due date");
+        }
+
+        status = targetStatus;
+        updatedAt = LocalDateTime.now();
+    }
+
+    /** Rebuilds a persisted invoice, preserving its stored lifecycle state. */
+    public static Invoice reconstitute(
+            UUID id,
+            UUID accountId,
+            YearMonth referenceMonth,
+            LocalDate openingDate,
+            LocalDate closingDate,
+            LocalDate dueDate,
+            BigDecimal totalAmount,
+            InvoiceStatus status,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt,
+            String externalId
+    ) {
+        Invoice invoice = new Invoice();
+        invoice.id = id;
+        invoice.accountId = accountId;
+        invoice.referenceMonth = referenceMonth;
+        invoice.openingDate = openingDate;
+        invoice.closingDate = closingDate;
+        invoice.dueDate = dueDate;
+        invoice.totalAmount = totalAmount;
+        invoice.status = Objects.requireNonNull(status, "Persisted invoice status is required");
+        invoice.createdAt = createdAt;
+        invoice.updatedAt = updatedAt;
+        invoice.externalId = externalId;
+        return invoice;
     }
 
     public LocalDateTime getCreatedAt() {
@@ -172,6 +259,8 @@ public class Invoice {
         this.updatedAt = updatedAt;
     }
 
+
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -186,9 +275,109 @@ public class Invoice {
     }
 
     public void updateFromExternalData(ExternalInvoice externalInvoice) {
-        this.dueDate = externalInvoice.dueDate()
-                .toLocalDate();
+        if (externalInvoice == null || externalInvoice.dueDate() == null) {
+            throw new IllegalArgumentException("External invoice due date is required");
+        }
+
+        LocalDate updatedDueDate = externalInvoice.dueDate().toLocalDate();
+        if (closingDate != null && !updatedDueDate.isAfter(closingDate)) {
+            throw new IllegalArgumentException("Invoice due date must be after its closing date");
+        }
+        this.dueDate = updatedDueDate;
 
         this.updatedAt = LocalDateTime.now();
+    }
+
+    private void validateCoreData() {
+        if (accountId == null) {
+            throw new IllegalArgumentException("Invoice account ID is required");
+        }
+        if (referenceMonth == null) {
+            throw new IllegalArgumentException("Invoice reference month is required");
+        }
+        if (dueDate == null) {
+            throw new IllegalArgumentException("Invoice due date is required");
+        }
+        if (totalAmount == null) {
+            throw new IllegalArgumentException("Invoice total amount is required");
+        }
+        if ((openingDate == null) != (closingDate == null)) {
+            throw new IllegalArgumentException("Invoice opening and closing dates must be provided together");
+        }
+        if (openingDate != null && openingDate.isAfter(closingDate)) {
+            throw new IllegalArgumentException("Invoice opening date must not be after its closing date");
+        }
+        if (closingDate != null && !dueDate.isAfter(closingDate)) {
+            throw new IllegalArgumentException("Invoice due date must be after its closing date");
+        }
+        if (status == null) {
+            throw new IllegalArgumentException("Invoice status is required");
+        }
+    }
+
+    public void close() {
+
+        if (this.status != InvoiceStatus.OPEN) {
+            throw new InvalidInvoiceStatusTransitionException(
+                   "Invalid Status transition: " + this.status + " -> " + InvoiceStatus.CLOSED
+            );
+        }
+
+        this.status = InvoiceStatus.CLOSED;
+    }
+
+    public void removePurchaseAmount(BigDecimal amount) {
+        if (status != InvoiceStatus.OPEN) {
+            throw new IllegalStateException(
+                    "Purchases can only be removed from open invoices"
+            );
+        }
+
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Purchase amount must be greater than zero"
+            );
+        }
+
+        if (totalAmount == null || totalAmount.compareTo(amount) < 0) {
+            throw new IllegalStateException(
+                    "Invoice total cannot be lower than the purchase amount"
+            );
+        }
+
+        totalAmount = totalAmount.subtract(amount);
+        updatedAt = LocalDateTime.now();
+    }
+
+    public void pay(FinancialAccount sourceAccount) {
+        Objects.requireNonNull(sourceAccount, "Source account is required");
+
+        if (status != InvoiceStatus.CLOSED
+                && status != InvoiceStatus.OVERDUE) {
+            throw new InvalidInvoiceStatusTransitionException(
+                    "Invoice must be CLOSED or OVERDUE before payment"
+            );
+        }
+
+        if (totalAmount == null || totalAmount.signum() <= 0) {
+            throw new IllegalStateException(
+                    "Invoice total amount must be greater than zero"
+            );
+        }
+
+        if (!sourceAccount.supportsInvoicePayment()) {
+            throw new InvalidInvoicePaymentException(
+                    "Account type does not support invoice payments"
+            );
+        }
+
+        sourceAccount.applyDebit(totalAmount);
+
+        status = InvoiceStatus.PAID;
+        updatedAt = LocalDateTime.now();
+    }
+
+    public void setStatus(InvoiceStatus status) {
+        this.status = status;
     }
 }

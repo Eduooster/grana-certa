@@ -1,27 +1,26 @@
 package com.granacerta.modules.financialConnection.application.service;
 
-import ai.pluggy.client.response.ExecutionStatus;
-import ai.pluggy.client.response.ItemResponse;
 import com.granacerta.modules.financialConnection.application.gateway.FinancialConnectionProviderGateway;
 import com.granacerta.modules.financialConnection.domain.entity.FinancialConnection;
 import com.granacerta.modules.financialConnection.domain.enums.ConnectionExecutionResult;
+import com.granacerta.modules.financialConnection.domain.enums.FinancialConnectionStatus;
 import com.granacerta.modules.financialConnection.domain.repository.FinancialConnectionRepository;
-import com.granacerta.modules.financialConnection.infra.persistence.external.pluggy.client.dto.ExternalFinancialConnection;
 import com.granacerta.modules.financialInstitution.domain.entity.FinancialInstitution;
 import com.granacerta.modules.financialInstitution.domain.repository.FinancialInstitutionRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 @RequiredArgsConstructor
-@Service
+
+
 public class FinancialConnectionApplicationService {
 
     private final FinancialConnectionRepository financialConnectionRepository;
     private final FinancialInstitutionRepository financialInstitutionRepository;
-    private final FinancialConnectionProviderGateway financialConnectionProviderGateway;
+
 
     @Transactional
     public FinancialConnection getOrCreate(
@@ -32,7 +31,7 @@ public class FinancialConnectionApplicationService {
             String institutionImageUrl,
             String health,
             String type,
-            ConnectionExecutionResult executionStatus
+            ConnectionExecutionResult executionStatus,FinancialConnectionStatus financialConnectionStatus
 
     ) {
         return financialConnectionRepository
@@ -45,7 +44,8 @@ public class FinancialConnectionApplicationService {
                         institutionImageUrl,
                         health,
                         type,
-                        executionStatus
+                        executionStatus,financialConnectionStatus
+
                 ));
     }
 
@@ -57,8 +57,8 @@ public class FinancialConnectionApplicationService {
             String institutionImageUrl,
             String health,
             String type,
-            ConnectionExecutionResult executionStatus
-    ) {
+            ConnectionExecutionResult executionStatus, FinancialConnectionStatus financialConnectionStatus
+            ) {
         FinancialInstitution institution =
                 resolveInstitution(
                         connectorId,
@@ -74,7 +74,7 @@ public class FinancialConnectionApplicationService {
                         institution.getId(),
                         "PLUGGY",
                         externalId,
-                        executionStatus
+                        executionStatus,financialConnectionStatus
                 );
 
         return financialConnectionRepository.save(connection);
