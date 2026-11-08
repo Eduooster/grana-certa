@@ -16,7 +16,8 @@ daemon e às imagens do Docker Hub. Não é necessário PostgreSQL local.
 
 As versões das dependências e do Failsafe são gerenciadas pelo Spring Boot.
 O driver PostgreSQL e o starter Flyway existentes são reutilizados. O módulo
-Flyway PostgreSQL e as dependências Testcontainers têm escopo `test`.
+Flyway PostgreSQL tem escopo `runtime`, para aplicar também as migrations fora
+dos testes. As dependências Testcontainers têm escopo `test`.
 
 Novos testes PostgreSQL devem terminar em `IT` e estender
 `AbstractPostgresIntegrationTest`. A classe base ativa apenas o profile
@@ -39,8 +40,9 @@ pressupõe tabelas preexistentes. Para inicializar um banco vazio sem alterar es
 migration nem a configuração de produção, o profile de integração executa:
 
 1. `src/test/resources/db/integration-baseline/V0__initial_jpa_schema.sql`;
-2. as migrations reais de `classpath:db/migration`: `V1` (purpose) e `V2`
-   (next_occurrence opcional para recorrências concluídas);
+2. as migrations reais de `classpath:db/migration`: `V1` (purpose), `V2`
+   (next_occurrence opcional para recorrências concluídas) e `V4`
+   (chave de idempotência e origem da criação da recorrência);
 3. `V3__add_transfer_update_at.sql`, exclusiva de integração, adiciona
    `grana_certa_transfer.update_at TIMESTAMP(6)` nullable, sem alterar V0/V1/V2.
 
@@ -186,7 +188,7 @@ já define `nextOccurrence = null` na última geração. O mapeamento JPA e a mi
 `V2__allow_completed_recurrence_without_next_occurrence.sql` passam a permitir
 esse estado, sem alterar o scheduler nem as regras do domínio. O baseline `V0`
 permanece original e a alteração é aplicada pela `V2`. O teste de infraestrutura
-PostgreSQL verifica a aplicação das quatro migrations (V0, V1, V2, V3).
+PostgreSQL verifica a aplicação das cinco migrations (V0, V1, V2, V3, V4).
 
 
 Na validação desta alteração, os 29 casos do Dashboard passaram. A execução

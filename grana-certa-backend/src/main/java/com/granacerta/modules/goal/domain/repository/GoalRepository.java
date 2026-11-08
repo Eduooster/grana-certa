@@ -5,6 +5,8 @@ import org.springframework.stereotype.Repository;
 
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,4 +22,6 @@ public interface GoalRepository {
     Goal save(Goal goal);
 
     Optional<Goal> findByIdAndUserId(UUID goalId, UUID userId);
+
+    List<Goal> findAllByUserId(UUID userId)     ;
 }

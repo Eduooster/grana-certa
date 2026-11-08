@@ -14,7 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/financial-account")
+@RequestMapping("/api/v1/accounts")
 @RestController
 public class FinancialAccountContoller {
 

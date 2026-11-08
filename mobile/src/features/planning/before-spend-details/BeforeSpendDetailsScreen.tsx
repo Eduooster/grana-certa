@@ -1,10 +1,10 @@
-import { ScreenContainer } from "@/app/components/layouts/ScreenContainer";
+import { ScreenContainer } from "@/components/layouts/ScreenContainer";
 import { AnalysisSummaryCard } from "./AnalysisSummaryCard";
 import { BeforeSpendDetailsHeader } from "./BeforeSpendDetailsHeader";
 import { ImpactFactorsCard } from "./ImpactFactorsCard";
 import { ProjectionChartCard } from "./ProjectionChartCard";
 import { UpcomingExpensesList } from "./UpcomingExpensesList";
-import { ScreenHeader } from "@/app/components/ScreenHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
 
 export function BeforeSpendDeatilsScreen() {
   return (

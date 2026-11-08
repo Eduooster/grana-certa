@@ -2,6 +2,7 @@ package com.granacerta.modules.recurrence.domain.entity;
 
 import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceCommand;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceFrequency;
+import com.granacerta.modules.recurrence.domain.enums.RecurrenceCreationMode;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceStatus;
 import com.granacerta.modules.recurrence.domain.exception.InvalidRecurrenceConfigurationException;
 import com.granacerta.modules.recurrence.domain.exception.InvalidRecurrenceStateException;
@@ -15,6 +16,23 @@ import java.util.Objects;
 import java.util.UUID;
 
 public class Recurrence {
+    private final UUID idempotencyKey;
+    private final RecurrenceCreationMode creationMode;
+
+    // Nullable metadata permits rehydrating rules created before idempotency was introduced.
+    public Recurrence(UUID idempotencyKey, RecurrenceCreationMode creationMode) {
+        this.idempotencyKey = idempotencyKey;
+        this.creationMode = creationMode;
+    }
+
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public RecurrenceCreationMode getCreationMode() {
+        return creationMode;
+    }
+
     private UUID id;
     private UUID userId;
     private UUID accountId;
@@ -41,6 +59,8 @@ public class Recurrence {
         Objects.requireNonNull(command, "Command is required");
 
         Objects.requireNonNull(command.userId(), "User ID is required");
+        Objects.requireNonNull(command.idempotencyKey(), "Idempotency key is required");
+        Objects.requireNonNull(command.creationMode(), "Creation mode is required");
         Objects.requireNonNull(command.accountId(), "Account ID is required");
         Objects.requireNonNull(command.type(), "Transaction type is required");
         Objects.requireNonNull(command.frequency(), "Frequency is required");
@@ -69,7 +89,7 @@ public class Recurrence {
 
         LocalDateTime now = LocalDateTime.now();
 
-        Recurrence recurrence = new Recurrence();
+        Recurrence recurrence = new Recurrence(command.idempotencyKey(), command.creationMode());
 
         recurrence.userId = command.userId();
         recurrence.accountId = command.accountId();

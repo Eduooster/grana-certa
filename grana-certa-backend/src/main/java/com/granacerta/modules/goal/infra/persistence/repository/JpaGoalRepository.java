@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -56,4 +58,6 @@ public interface JpaGoalRepository extends JpaRepository<GoalEntity, UUID> {
     );
 
     Optional<GoalEntity> findByIdAndUserId(UUID goalId, UUID userId);
+
+    List<GoalEntity> findAllByUserId(UUID userId);
 }

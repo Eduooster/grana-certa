@@ -13,6 +13,8 @@ import java.util.UUID;
 public interface RecurrenceRepository {
     Recurrence save(Recurrence recurrence);
 
+    Optional<Recurrence> findByUserIdAndIdempotencyKey(UUID userId, UUID idempotencyKey);
+
     List<UUID> findDueRecurrenceIds(
             LocalDate referenceDate,
             int limit
@@ -29,4 +31,9 @@ public interface RecurrenceRepository {
     );
 
     List<Recurrence> findAllByUserId(UUID userId);
+
+    Optional<Recurrence> findByIdAndUserIdAndStatusForUpdate(
+            UUID recurrenceId,
+            UUID userId
+    );
 }

@@ -1,6 +1,7 @@
 package com.granacerta.modules.recurrence.application.usecase.create;
 
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceFrequency;
+import com.granacerta.modules.recurrence.domain.enums.RecurrenceCreationMode;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 
 import java.math.BigDecimal;
@@ -21,6 +22,8 @@ public record CreateRecurrenceCommand(
         Integer interval,
 
         LocalDate startDate,
-        LocalDate endDate
+        LocalDate endDate,
+        UUID idempotencyKey,
+        RecurrenceCreationMode creationMode
 
 ) {}

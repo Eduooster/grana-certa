@@ -46,7 +46,7 @@ export function BeforeSpend() {
           <View className="mr-2 h-8 w-8 items-center justify-center rounded-xl bg-appBorder">
             <Feather name="activity" size={16} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text className="text-[19px] font-bold tracking-tight text-textPrimary">
+          <Text className="text-[19px] font-bold tracking-tight text-gray-700">
             Antes de gastar
           </Text>
         </View>

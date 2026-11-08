@@ -15,6 +15,7 @@ import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurr
 import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceResult;
 import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceUseCase;
 import com.granacerta.modules.recurrence.domain.entity.Recurrence;
+import com.granacerta.modules.recurrence.domain.enums.RecurrenceCreationMode;
 import com.granacerta.modules.recurrence.domain.repository.RecurrenceRepository;
 import com.granacerta.modules.transaction.application.usecase.create.CreateTransactionCommand;
 import com.granacerta.modules.transaction.application.usecase.create.CreateTransactionResult;
@@ -145,7 +146,9 @@ public class CreateTransactionOrchestrator {
                 recurrence.frequency(),
                 recurrence.intervalValue(),
                 recurrence.startDate(),
-                recurrence.endDate()
+                recurrence.endDate(),
+                command.idempotencyKey(),
+                RecurrenceCreationMode.WITH_INITIAL_TRANSACTION
         );
     }
 
@@ -246,6 +249,14 @@ public class CreateTransactionOrchestrator {
                 );
 
         RecurrenceData requested = command.recurrence();
+
+        // Legacy recurrences have no key; their existing transaction remains the replay anchor.
+        if (recurrence.getIdempotencyKey() != null
+                && (!Objects.equals(recurrence.getIdempotencyKey(), command.idempotencyKey())
+                || recurrence.getCreationMode() != RecurrenceCreationMode.WITH_INITIAL_TRANSACTION)) {
+            throw new IdempotencyConflictException(
+                    "Idempotency key belongs to another recurrence operation");
+        }
 
         boolean recurrenceMatches =
                 recurrence.getFrequency() == requested.frequency()

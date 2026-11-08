@@ -195,21 +195,7 @@ public class FinancialAccount {
 
 
 
-    public BigDecimal getCreditLimit() {
-        return creditLimit;
-    }
 
-    public void setCreditLimit(BigDecimal creditLimit) {
-        this.creditLimit = creditLimit;
-    }
-
-    public BigDecimal getAvailableCreditLimit() {
-        return availableCreditLimit;
-    }
-
-    public void setAvailableCreditLimit(BigDecimal availableCreditLimit) {
-        this.availableCreditLimit = availableCreditLimit;
-    }
 
     public void applyDebit(BigDecimal amount) {
         ensureCashAccount();
@@ -236,6 +222,7 @@ public class FinancialAccount {
         validatePositiveAmount(amount);
 
         this.balance = this.balance.add(amount);
+        this.updatedAt = LocalDateTime.now();
     }
 
     private void validatePositiveAmount(BigDecimal amount) {
@@ -267,7 +254,7 @@ public class FinancialAccount {
         }
 
         if (transaction.getType() == TransactionType.EXPENSE) {
-            recordExpense(transaction.getAmount());
+            recordDebit(transaction.getAmount());
             return;
         }
 
@@ -276,62 +263,8 @@ public class FinancialAccount {
         );
     }
 
-    public void recordExpense(BigDecimal amount) {
-        ensureCashAccount();
-        validatePositiveAmount(amount);
-
-        this.balance = this.balance.subtract(amount);
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public UUID getUserId() {
-        return userId;
-    }
-
-    public void setUserId(UUID userId) {
-        this.userId = userId;
-    }
-
-    public UUID getConnectionId() {
-        return connectionId;
-    }
-
-    public void setConnectionId(UUID connectionId) {
-        this.connectionId = connectionId;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
 
 
-    public BigDecimal getBalance() {
-        return balance;
-    }
-
-    public void setBalance(BigDecimal balance) {
-        this.balance = balance;
-    }
-
-    public BigDecimal getInitialBalance() {
-        return initialBalance;
-    }
-
-    public Integer getClosingDay() {
-        return closingDay;
-    }
 
     public void setClosingDay(Integer closingDay) {
         validateCycleDay(closingDay, "closingDay");
@@ -345,6 +278,92 @@ public class FinancialAccount {
     public void setDueDay(Integer dueDay) {
         validateCycleDay(dueDay, "dueDay");
         this.dueDay = dueDay;
+    }
+
+    private void validateConfiguredCycleDays() {
+        validateCycleDay(closingDay, "closingDay");
+        validateCycleDay(dueDay, "dueDay");
+    }
+
+    private static void validateCycleDay(Integer day, String fieldName) {
+        if (day != null && (day < 1 || day > 31)) {
+            throw new InvalidFinancialAccountConfigurationException(fieldName + " must be between 1 and 31");
+        }
+    }
+
+    public void consumeCreditLimit(BigDecimal amount) {
+        validatePositiveAmount(amount);
+
+        if (type != FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Only credit accounts support credit limit consumption"
+            );
+        }
+
+        if (availableCreditLimit == null
+                || availableCreditLimit.compareTo(amount) < 0) {
+            throw availableCreditLimit == null
+                    ? new InconsistentCreditLimitException("Available credit limit must be configured")
+                    : new InsufficientCreditLimitException("Insufficient available credit limit");
+        }
+
+        this.availableCreditLimit =
+                this.availableCreditLimit.subtract(amount);
+
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public boolean supportsTransfer() {
+        return type == FinancialAccountType.BANK
+                || type == FinancialAccountType.WALLET;
+    }
+
+    private void ensureCashAccount() {
+        if (type == FinancialAccountType.CREDIT) {
+            throw new IllegalStateException(
+                    "Credit accounts do not support direct balance operations"
+            );
+        }
+    }
+
+    public void recordDebit(BigDecimal amount) {
+        ensureCashAccount();
+        validatePositiveAmount(amount);
+
+        this.balance = this.balance.subtract(amount);
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void reverseTransaction(Transaction transaction) {
+        Objects.requireNonNull(transaction, "Transaction is required");
+
+        if (transaction.getStatus() != TransactionStatus.POSTED) {
+            throw new IllegalStateException(
+                    "Only posted transactions can be reversed"
+            );
+        }
+
+        if (!supportsTransfer()) {
+            throw new IllegalStateException(
+                    "Transaction reversal is not supported for this account type"
+            );
+        }
+
+        validatePositiveAmount(transaction.getAmount());
+
+        if (transaction.getType() == TransactionType.INCOME) {
+            recordDebit(transaction.getAmount());
+            return;
+        }
+
+        if (transaction.getType() == TransactionType.EXPENSE) {
+            applyCredit(transaction.getAmount());
+            return;
+        }
+
+        throw new IllegalArgumentException(
+                "Unsupported transaction type: " + transaction.getType()
+        );
     }
 
     public void setInitialBalance(BigDecimal initialBalance) {
@@ -399,77 +418,7 @@ public class FinancialAccount {
         this.updatedAt = updatedAt;
     }
 
-    private void validateConfiguredCycleDays() {
-        validateCycleDay(closingDay, "closingDay");
-        validateCycleDay(dueDay, "dueDay");
-    }
 
-    private static void validateCycleDay(Integer day, String fieldName) {
-        if (day != null && (day < 1 || day > 31)) {
-            throw new InvalidFinancialAccountConfigurationException(fieldName + " must be between 1 and 31");
-        }
-    }
-
-    public void consumeCreditLimit(BigDecimal amount) {
-        validatePositiveAmount(amount);
-
-        if (type != FinancialAccountType.CREDIT) {
-            throw new IllegalStateException(
-                    "Only credit accounts support credit limit consumption"
-            );
-        }
-
-        if (availableCreditLimit == null
-                || availableCreditLimit.compareTo(amount) < 0) {
-            throw availableCreditLimit == null
-                    ? new InconsistentCreditLimitException("Available credit limit must be configured")
-                    : new InsufficientCreditLimitException("Insufficient available credit limit");
-        }
-
-        this.availableCreditLimit =
-                this.availableCreditLimit.subtract(amount);
-
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public boolean supportsTransfer() {
-        return type == FinancialAccountType.BANK
-                || type == FinancialAccountType.WALLET;
-    }
-
-    private void ensureCashAccount() {
-        if (type == FinancialAccountType.CREDIT) {
-            throw new IllegalStateException(
-                    "Credit accounts do not support direct balance operations"
-            );
-        }
-    }
-
-    public void reverseTransaction(Transaction transaction) {
-        Objects.requireNonNull(transaction, "Transaction is required");
-
-        if (!supportsTransfer()) {
-            throw new IllegalStateException(
-                    "Transaction reversal is not supported for this account type"
-            );
-        }
-
-        validatePositiveAmount(transaction.getAmount());
-
-        if (transaction.getType() == TransactionType.INCOME) {
-            applyDebit(transaction.getAmount());
-            return;
-        }
-
-        if (transaction.getType() == TransactionType.EXPENSE) {
-            applyCredit(transaction.getAmount());
-            return;
-        }
-
-        throw new IllegalArgumentException(
-                "Unsupported transaction type: " + transaction.getType()
-        );
-    }
 
     @Override
     public boolean equals(Object o) {
@@ -509,5 +458,70 @@ public class FinancialAccount {
 
         this.availableCreditLimit = restoredLimit;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public BigDecimal getCreditLimit() {
+        return creditLimit;
+    }
+
+    public void setCreditLimit(BigDecimal creditLimit) {
+        this.creditLimit = creditLimit;
+    }
+
+    public BigDecimal getAvailableCreditLimit() {
+        return availableCreditLimit;
+    }
+
+    public void setAvailableCreditLimit(BigDecimal availableCreditLimit) {
+        this.availableCreditLimit = availableCreditLimit;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public void setUserId(UUID userId) {
+        this.userId = userId;
+    }
+
+    public UUID getConnectionId() {
+        return connectionId;
+    }
+
+    public void setConnectionId(UUID connectionId) {
+        this.connectionId = connectionId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+
+    public BigDecimal getBalance() {
+        return balance;
+    }
+
+    public void setBalance(BigDecimal balance) {
+        this.balance = balance;
+    }
+
+    public BigDecimal getInitialBalance() {
+        return initialBalance;
+    }
+
+    public Integer getClosingDay() {
+        return closingDay;
     }
 }

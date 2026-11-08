@@ -1,5 +1,6 @@
 package com.granacerta.modules.transaction.application.usecase.delete;
 
+import com.granacerta.modules.transaction.domain.enums.TransactionStatus;
 import com.granacerta.modules.transaction.domain.exception.TransactionOperationNotAllowedException;
 import com.granacerta.modules.transaction.domain.exception.TransactionIntegrityException;
 
@@ -33,34 +34,40 @@ public class DeleteTransactionUseCase {
 
     @Transactional
     public void execute(DeleteTransactionCommand command) {
+
         Transaction transaction = transactionRepository
                 .findByIdAndUserIdAndActiveTrueForUpdate(
                         command.transactionId(),
                         command.userId()
                 )
                 .orElseThrow(() ->
-                        new TransactionNotFoundException("Transaction not found")
+                        new TransactionNotFoundException(
+                                "Transaction not found"
+                        )
                 );
 
         validateTransactionCanBeDeleted(transaction);
 
-        FinancialAccount account = financialAccountRepository
-                .findByIdAndUserIdAndStatusForUpdate(
-                        transaction.getAccountId(),
-                        command.userId(),
-                        FinancialAccountStatus.ACTIVE
-                )
-                .orElseThrow(() ->
-                        new FinancialAccountNotFoundException(
-                                "Financial account not found"
-                        )
-                );
+        if (transaction.getStatus() == TransactionStatus.POSTED) {
 
-        if (isCreditCardExpense(account, transaction)) {
-            reverseCreditCardExpense(account, transaction);
-        } else {
-            account.reverseTransaction(transaction);
-            financialAccountRepository.save(account);
+            FinancialAccount account = financialAccountRepository
+                    .findByIdAndUserIdAndStatusForUpdate(
+                            transaction.getAccountId(),
+                            command.userId(),
+                            FinancialAccountStatus.ACTIVE
+                    )
+                    .orElseThrow(() ->
+                            new FinancialAccountNotFoundException(
+                                    "Financial account not found"
+                            )
+                    );
+
+            if (isCreditCardExpense(account, transaction)) {
+                reverseCreditCardExpense(account, transaction);
+            } else {
+                account.reverseTransaction(transaction);
+                financialAccountRepository.save(account);
+            }
         }
 
         transaction.deactivate();

@@ -7,6 +7,7 @@ import { Feather } from "@expo/vector-icons";
 export default function TabsLayout() {
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -66,6 +67,8 @@ export default function TabsLayout() {
           ),
         }}
       />
+
+      
     </Tabs>
   );
 }

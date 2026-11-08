@@ -1,5 +1,9 @@
 package com.granacerta.shared.web;
 
+import com.granacerta.modules.transfer.domain.exception.InvalidTransferException;
+import com.granacerta.modules.transfer.domain.exception.TransferNotFoundException;
+import com.granacerta.modules.transfer.web.controller.TranferController;
+import lombok.extern.slf4j.Slf4j;
 import com.granacerta.modules.recurrence.web.controller.RecurrenceController;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -37,6 +41,18 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 @Order(0)
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(InvalidTransferException.class)
+    public ProblemDetail handleInvalidTransfer(InvalidTransferException exception) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_TRANSFER",
+                "A transferência exige contas distintas do tipo banco ou carteira e valor maior que zero.");
+    }
+
+    @ExceptionHandler(TransferNotFoundException.class)
+    public ProblemDetail handleTransferNotFound(TransferNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "TRANSFER_NOT_FOUND",
+                "Transferência não encontrada.");
+    }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
@@ -171,6 +187,25 @@ public class GlobalExceptionHandler {
     }
 
     
+    @Slf4j
+    @RestControllerAdvice(assignableTypes = TranferController.class)
+    @Order(1)
+    public static class TransferExceptionHandler {
+        @ExceptionHandler({MethodArgumentNotValidException.class,
+                HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+        public ProblemDetail handleInvalidRequest(Exception exception) {
+            return problem(HttpStatus.BAD_REQUEST, "INVALID_TRANSFER_REQUEST",
+                    "Campos obrigatórios ausentes ou formato da requisição inválido.");
+        }
+
+        @ExceptionHandler(RuntimeException.class)
+        public ProblemDetail handleInternalFailure(RuntimeException exception) {
+            log.error("Falha ao processar transferência", exception);
+            return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
+                    "Não foi possível concluir a operação.");
+        }
+    }
+
     @RestControllerAdvice(assignableTypes = AuthController.class)
     @Order(1)
     public static class AuthenticationInternalExceptionHandler extends ResponseEntityExceptionHandler {

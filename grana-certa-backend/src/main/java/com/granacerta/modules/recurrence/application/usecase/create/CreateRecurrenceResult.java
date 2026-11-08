@@ -22,5 +22,6 @@ public record CreateRecurrenceResult(
         Integer interval,
         String description,
         RecurrenceStatus status,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        UUID idempotencyKey
 ) {}

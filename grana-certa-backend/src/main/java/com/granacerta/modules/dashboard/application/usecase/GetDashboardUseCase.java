@@ -38,7 +38,7 @@ public class GetDashboardUseCase {
             materializedOccurrences.add(key);
             if (includedPending.add(key)) {
                 commitments.add(new RecurrenceCommitment(occurrence.getDescription(), occurrence.getAmount(),
-                        occurrence.getRecurrenceOccurrenceDate()));
+                        occurrence.getRecurrenceOccurrenceDate(), occurrence.getRecurrenceId(), occurrence.getCategoryName()));
             }
         }
         addUpcomingRecurrences(commitments, dashboardQueryGateway.getRecurrenceCommitments(userId),
@@ -73,18 +73,23 @@ public class GetDashboardUseCase {
             while (!date.isAfter(endDate) && (recurrence.getEndDate() == null || !date.isAfter(recurrence.getEndDate()))) {
                 if (!date.isBefore(recurrence.getStartDate())
                         && !materializedOccurrences.contains(new RecurrenceOccurrenceKey(recurrence.getId(), date))) {
-                    commitments.add(new RecurrenceCommitment(recurrence.getDescription(), recurrence.getAmount(), date));
+                    commitments.add(new RecurrenceCommitment(recurrence.getDescription(), recurrence.getAmount(), date,
+                            recurrence.getId(), recurrence.getCategoryName()));
                 }
                 date = nextOccurrence(recurrence, date);
             }
         }
     }
 
-    private record RecurrenceCommitment(String name, BigDecimal amount, LocalDate dueDate)
+    private record RecurrenceCommitment(String name, BigDecimal amount, LocalDate dueDate,
+                                        UUID referenceId, String categoryName)
             implements UpcomingCommitmentProjection {
         public String getName() { return name; }
         public BigDecimal getAmount() { return amount; }
         public LocalDate getDueDate() { return dueDate; }
+        public UUID getReferenceId() { return referenceId; }
+        public String getType() { return "RECURRENCE"; }
+        public String getCategoryName() { return categoryName; }
     }
 
     private LocalDate nextOccurrence(RecurrenceCommitmentProjection recurrence, LocalDate current) {

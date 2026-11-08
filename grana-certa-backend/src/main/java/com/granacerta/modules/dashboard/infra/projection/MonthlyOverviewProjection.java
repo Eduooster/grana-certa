@@ -9,4 +9,6 @@ public interface MonthlyOverviewProjection {
     BigDecimal getTotalExpense();
 
     BigDecimal getMonthlyResult();
+
+    String getReferenceMonth();
 }

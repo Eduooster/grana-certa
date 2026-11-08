@@ -43,6 +43,19 @@ export function HomeQuickActions() {
     });
   }
 
+  function handleRecurrencePress() {
+  setIsOpen(false);
+  setIsTransactionOpen(false);
+
+  router.push({
+    pathname: '/transaction/new',
+    params: {
+      type: 'expense',
+      mode: 'recurrence',
+    },
+  });
+}
+
   return (
     <View pointerEvents="box-none" style={styles.container}>
       {isOpen && (
@@ -102,12 +115,12 @@ export function HomeQuickActions() {
                 </Pressable>
 
                 <Pressable
-                  style={styles.option}
-                  onPress={() => handleOptionPress('expense')}
-                >
-                  <Text style={styles.label}>Recorrência</Text>
-                  <Feather name="repeat" size={20} color="#1E3A47" />
-                </Pressable>
+                style={styles.option}
+                onPress={handleRecurrencePress}
+              >
+                <Text style={styles.label}>Recorrência</Text>
+                <Feather name="repeat" size={20} color="#1E3A47" />
+              </Pressable>
               </>
             )}
           </View>

@@ -6,6 +6,7 @@ import com.granacerta.modules.transfer.web.dto.CreateTransferResponse;
 import com.granacerta.modules.transfer.web.dto.UpdateTransferRequest;
 import com.granacerta.modules.transfer.web.mapper.TransferWebMapper;
 import com.granacerta.security.userDetails.CustomUserDetails;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/tranfer")
+@RequestMapping("/api/v1/transfers")
 @RequiredArgsConstructor
 public class TranferController {
 
@@ -26,7 +27,7 @@ public class TranferController {
 
     @PostMapping
     public ResponseEntity<CreateTransferResponse> create(
-            @RequestBody CreateTransferRequest request, @AuthenticationPrincipal CustomUserDetails  userDetails
+            @Valid @RequestBody CreateTransferRequest request, @AuthenticationPrincipal CustomUserDetails  userDetails
             ) {
         CreateTransferCommand command = transferWebMapper.toCommand(request,userDetails.getUserId());
 

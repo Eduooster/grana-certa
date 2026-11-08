@@ -8,5 +8,7 @@ public interface PendingRecurrenceCommitmentProjection {
     UUID getRecurrenceId();
     LocalDate getRecurrenceOccurrenceDate();
     String getDescription();
+
+    String getCategoryName();
     BigDecimal getAmount();
 }

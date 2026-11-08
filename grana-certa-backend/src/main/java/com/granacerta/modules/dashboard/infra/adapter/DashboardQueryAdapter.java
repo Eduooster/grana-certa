@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -61,8 +62,10 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
                 SELECT r.id AS id, r.amount AS amount, r.startDate AS startDate,
                        r.endDate AS endDate, r.frequency AS frequency,
                        r.intervalValue AS intervalValue, r.nextOccurrence AS nextOccurrence,
-                       r.type AS transactionType, r.description AS description
+                       r.type AS transactionType, r.description AS description, c.name AS categoryName
                 FROM RecurrenceEntity r
+                LEFT JOIN CategoryEntity c ON c.id = r.categoryId
+                    AND (c.userId = :userId OR c.userId IS NULL)
                 WHERE r.userId = :userId AND r.status = :status
                   AND r.type = :type
                 """, Tuple.class)
@@ -71,6 +74,7 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
                 .getResultList().stream().<RecurrenceCommitmentProjection>map(t -> new RecurrenceCommitmentProjection() {
                     public UUID getId() { return t.get("id", UUID.class); }
                     public String getDescription() { return t.get("description", String.class); }
+                    public String getCategoryName() { return t.get("categoryName", String.class); }
                     public BigDecimal getAmount() { return t.get("amount", BigDecimal.class); }
                     public LocalDate getStartDate() { return t.get("startDate", LocalDate.class); }
                     public LocalDate getEndDate() { return t.get("endDate", LocalDate.class); }
@@ -105,8 +109,10 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
         return entityManager.createQuery("""
                 SELECT t.recurrenceId AS recurrenceId,
                        t.recurrenceOccurrenceDate AS recurrenceOccurrenceDate,
-                       t.description AS description, t.amount AS amount
+                       t.description AS description, t.amount AS amount, c.name AS categoryName
                 FROM TransactionEntity t
+                LEFT JOIN CategoryEntity c ON c.id = t.categoryId
+                    AND (c.userId = :userId OR c.userId IS NULL)
                 WHERE t.userId = :userId AND t.active = true
                   AND t.status = :pending AND t.type = :expense
                   AND t.recurrenceId IS NOT NULL AND t.recurrenceOccurrenceDate IS NOT NULL
@@ -122,6 +128,7 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
                     public UUID getRecurrenceId() { return t.get("recurrenceId", UUID.class); }
                     public LocalDate getRecurrenceOccurrenceDate() { return t.get("recurrenceOccurrenceDate", LocalDate.class); }
                     public String getDescription() { return t.get("description", String.class); }
+                    public String getCategoryName() { return t.get("categoryName", String.class); }
                     public BigDecimal getAmount() { return t.get("amount", BigDecimal.class); }
                 }).toList();
     }
@@ -141,6 +148,9 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
                 .getResultList().stream()
                 .<UpcomingCommitmentProjection>map(t -> new UpcomingCommitmentProjection() {
                     public String getName() { return "Fatura"; }
+                    public UUID getReferenceId() { return t.get("id", UUID.class); }
+                    public String getType() { return "INVOICE"; }
+                    public String getCategoryName() { return null; }
                     public BigDecimal getAmount() { return t.get("amount", BigDecimal.class); }
                     public LocalDate getDueDate() { return t.get("dueDate", LocalDate.class); }
                 }).toList();
@@ -168,6 +178,7 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
             public BigDecimal getTotalIncome() { return income; }
             public BigDecimal getTotalExpense() { return expense; }
             public BigDecimal getMonthlyResult() { return income.subtract(expense); }
+            public String getReferenceMonth() { return YearMonth.from(referenceDate).toString(); }
         };
     }
 
@@ -220,8 +231,12 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
             SELECT t.id AS transactionId,
                    t.description AS name,
                    t.type AS type,
-                   t.amount AS amount
+                   t.amount AS amount,
+                   t.transactionDate AS transactionDate,
+                   c.name AS categoryName
             FROM TransactionEntity t
+            LEFT JOIN CategoryEntity c ON c.id = t.categoryId
+                AND (c.userId = :userId OR c.userId IS NULL)
             WHERE t.userId = :userId
               AND t.active = true
               AND t.status = :posted
@@ -236,6 +251,10 @@ public class DashboardQueryAdapter implements DashboardQueryGateway {
                 .getResultList()
                 .stream()
                 .<RecentTransactionProjection>map(t -> new RecentTransactionProjection() {
+                    public LocalDate getTransactionDate() { return t.get("transactionDate", LocalDate.class); }
+
+                    public String getCategoryName() { return t.get("categoryName", String.class); }
+
                     public UUID getTransactionId() {
                         return t.get("transactionId", UUID.class);
                     }

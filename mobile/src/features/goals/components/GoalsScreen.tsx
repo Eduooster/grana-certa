@@ -1,32 +1,44 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Text, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-import { colors } from "@/constants/colors";
-import { ScreenContainer } from "@/app/components/layouts/ScreenContainer";
-import { ScreenHeader } from "@/app/components/ScreenHeader";
-import { CreateGoalButton } from "./CreateGoalButton";
-import { SavingGoalCard } from "./SavingGoalCard";
-import { SpendingLimitsCard } from "./SpendingLimitsCard";
+import { colors } from '@/constants/colors';
+import { ScreenContainer } from '@/components/layouts/ScreenContainer';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
-export default function GoalsScreen() {
+import { SavingGoalCard } from './SavingGoalCard';
+import { SpendingLimitsCard } from './SpendingLimitsCard';
+import { router } from 'expo-router';
+import { CreateGoalScreen } from './CreateGoalScreen';
+
+export function GoalsScreen() {
   return (
     <ScreenContainer>
-      
-      <ScreenHeader 
-        title="Metas" 
-      
-      />
+      <ScreenHeader title="Metas" />
 
-      <SavingGoalCard 
-        currentAmount={650} 
-        targetAmount={1000} 
-        percentage={65} 
-      />
+      
+
+      <SavingGoalCard currentAmount={650} targetAmount={1000} percentage={65} />
+
+      <Pressable
+  onPress={() => router.push('/goals/create')}
+  className="flex-row items-center justify-center rounded-2xl px-5 py-4"
+  style={{ backgroundColor: colors.primary }}
+>
+  <Ionicons
+    name="add-circle-outline"
+    size={21}
+    color="#FFFFFF"
+  />
+
+  <Text className="ml-2 text-sm font-semibold text-white">
+    Criar nova meta
+  </Text>
+</Pressable>
+      
 
       <SpendingLimitsCard />
 
-      <CreateGoalButton onPress={() => console.log("Abrir modal de nova meta")} />
-
+     
     </ScreenContainer>
   );
 }

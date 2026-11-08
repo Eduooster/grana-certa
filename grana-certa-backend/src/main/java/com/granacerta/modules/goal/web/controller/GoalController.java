@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -22,6 +23,7 @@ public class GoalController {
 
     private final CreateGoalUseCase createGoalUseCase;
     private final GetGoalProgressUseCase getGoalProgressUseCase;
+    private final ListGoalsUseCase listGoalsUseCase;
     private final GoalWebMapper goalWebMapper;
 
     @PostMapping
@@ -54,6 +56,22 @@ public class GoalController {
         );
 
         GoalProgressResponse response = goalWebMapper.toProgressResponse(result);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/progress")
+    public ResponseEntity<List<GoalProgressResponse>> listGoalsProgress(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        List<GoalProgressResult> results =
+                listGoalsUseCase.execute(
+                        userDetails.getUserId()
+                );
+
+        List<GoalProgressResponse> response = results.stream()
+                .map(goalWebMapper::toProgressResponse)
+                .toList();
 
         return ResponseEntity.ok(response);
     }

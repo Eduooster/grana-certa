@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 public record MonthlyOverviewResponse(
         BigDecimal totalIncome,
         BigDecimal totalExpense,
-        BigDecimal monthlyResult
+        BigDecimal monthlyResult,
+        String referenceMonth
 ) {
 }

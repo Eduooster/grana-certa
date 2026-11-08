@@ -17,7 +17,7 @@ public class CancelRecurrenceUseCase {
     public void execute(CancelRecurrenceCommand command) {
 
         Recurrence recurrence = recurrenceRepository
-                .findByIdAndUserId(
+                .findByIdAndUserIdAndStatusForUpdate(
                         command.recurrenceId(),
                         command.userId()
                 )

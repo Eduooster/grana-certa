@@ -26,6 +26,7 @@ import com.granacerta.modules.financialProfile.application.usecase.UpdateFinanci
 import com.granacerta.modules.financialProfile.domain.repository.FinancialProfileRepository;
 import com.granacerta.modules.goal.application.usecase.CreateGoalUseCase;
 import com.granacerta.modules.goal.application.usecase.GetGoalProgressUseCase;
+import com.granacerta.modules.goal.application.usecase.ListGoalsUseCase;
 import com.granacerta.modules.goal.domain.repository.GoalRepository;
 import com.granacerta.modules.invoice.application.usecase.*;
 import com.granacerta.modules.invoice.domain.repository.InvoiceRepository;
@@ -276,6 +277,11 @@ public InvoiceResolver invoiceResolver(InvoiceRepository invoiceRepository) {
     public GetGoalProgressUseCase goalProgressUseCase
             (GoalRepository goalRepository,TransactionRepository transactionRepository) {
         return new GetGoalProgressUseCase(goalRepository,transactionRepository);
+    }
+
+    @Bean
+    public ListGoalsUseCase listGoalsUseCase(GoalRepository goalRepository,GetGoalProgressUseCase getGoalProgressUseCase    ) {
+        return new ListGoalsUseCase(goalRepository,getGoalProgressUseCase);
     }
 
 

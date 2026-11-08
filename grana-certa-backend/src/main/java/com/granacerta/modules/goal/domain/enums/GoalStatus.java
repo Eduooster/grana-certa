@@ -2,5 +2,6 @@ package com.granacerta.modules.goal.domain.enums;
 
 public enum GoalStatus {
     ACTIVE,
-    INACTIVE
+    INACTIVE,
+    COMPLETED // VERIFICAR COMO VAI FICAR EM USO
 }

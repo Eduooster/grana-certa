@@ -8,12 +8,14 @@ import com.granacerta.modules.authentication.web.dto.LoginRequest;
 
 import com.granacerta.modules.authentication.web.dto.RegisterUserRequest;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface AuthenticationWebMapper {
 
     LoginUserCommand toCommand(LoginRequest request);
 
+    @Mapping(target = "expiresAt", source = "expiresAt")
     AuthenticationResponse toResponse(AuthenticationToken result);
 
     RegisterUserCommand toRegisterCommand(RegisterUserRequest request);

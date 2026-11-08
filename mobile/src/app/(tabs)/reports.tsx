@@ -1,5 +1,5 @@
-import { ScreenContainer } from "@/app/components/layouts/ScreenContainer";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { ScreenContainer } from "@/components/layouts/ScreenContainer";
+import { ScreenHeader } from "../../components/ScreenHeader";
 export default function Reports() {
   return(
   <ScreenContainer>

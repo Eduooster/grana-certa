@@ -5,6 +5,7 @@ import java.util.UUID;
 
 public record GoalProgressResult(
         UUID goalId,
+        UUID categoryId,
         BigDecimal limitAmount,
         BigDecimal spentAmount,
         BigDecimal remainingAmount,

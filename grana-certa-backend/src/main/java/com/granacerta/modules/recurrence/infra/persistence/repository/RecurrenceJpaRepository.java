@@ -18,6 +18,8 @@ import java.util.UUID;
 
 public interface RecurrenceJpaRepository extends JpaRepository<RecurrenceEntity, UUID> {
 
+    Optional<RecurrenceEntity> findByUserIdAndIdempotencyKey(UUID userId, UUID idempotencyKey);
+
     @Query("""
     SELECT r.id
     FROM RecurrenceEntity r
@@ -46,4 +48,18 @@ public interface RecurrenceJpaRepository extends JpaRepository<RecurrenceEntity,
     Optional<RecurrenceEntity> findByIdAndUserId(UUID recurrenceId, UUID userId);
 
     List<RecurrenceEntity> findAllByUserId(UUID userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT r
+    FROM RecurrenceEntity r
+    WHERE r.id = :recurrenceId
+      AND r.userId = :userId
+      AND r.status = :status
+""")
+    Optional<RecurrenceEntity> findByIdAndUserIdAndStatusForUpdate(
+            @Param("recurrenceId") UUID recurrenceId,
+            @Param("userId") UUID userId,
+            @Param("status") RecurrenceStatus status
+    );
 }

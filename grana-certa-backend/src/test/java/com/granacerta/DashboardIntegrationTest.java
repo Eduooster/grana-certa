@@ -29,7 +29,7 @@ import com.granacerta.modules.recurrence.infra.persistence.mapper.RecurrenceEnti
 import com.granacerta.modules.financialAccount.domain.repository.FinancialAccountRepository;
 import com.granacerta.modules.financialAccount.infra.persistence.adapter.FinancialAccountImpl;
 import com.granacerta.modules.financialAccount.infra.persistence.mapper.FinancialAccountMapperImpl;
-import com.granacerta.modules.transaction.application.usecase.ConfirmPendingTransactionUseCase;
+import com.granacerta.modules.transaction.application.usecase.confirm.ConfirmPendingTransactionUseCase;
 import com.granacerta.modules.transaction.application.usecase.confirm.ConfirmPendingTransactionCommand;
 import com.granacerta.modules.transaction.domain.repository.TransactionRepository;
 import com.granacerta.modules.transaction.infra.persistence.adapter.TransactionRepositoryImpl;
@@ -555,6 +555,66 @@ class DashboardIntegrationTest {
     }
 
     @Test
+    void dashboardResponseCarriesCommitmentOriginsCategoriesAndReferenceMonth() {
+        UUID user = UUID.randomUUID();
+        UUID bank = account(user, FinancialAccountType.BANK, FinancialAccountStatus.ACTIVE, "1000");
+        UUID ruleCategory = category(user, "Services"), occurrenceCategory = category(user, "Housing");
+        UUID invoiceId = invoice(bank, InvoiceStatus.OPEN, "50", TODAY);
+        RecurrenceEntity future = recurrence(user, bank, ruleCategory, TransactionType.EXPENSE,
+                RecurrenceStatus.ACTIVE, "100", TODAY.plusDays(1));
+        future.setEndDate(TODAY.plusDays(1));
+        future.setDescription("Fatura");
+        RecurrenceEntity completed = recurrence(user, bank, ruleCategory, TransactionType.EXPENSE,
+                RecurrenceStatus.COMPLETED, "200", TODAY.plusDays(2));
+        TransactionEntity pending = occurrence(completed, TODAY.plusDays(2), TransactionStatus.PENDING,
+                true, null, "Pending rent");
+        pending.setCategoryId(occurrenceCategory);
+
+        var response = org.mapstruct.factory.Mappers.getMapper(
+                com.granacerta.modules.dashboard.web.mapper.DashboardWebMapper.class).toResponse(execute(user));
+        assertEquals(3, response.upcomingCommitments().size());
+        var invoice = response.upcomingCommitments().get(0);
+        assertEquals(invoiceId, invoice.referenceId());
+        assertEquals("INVOICE", invoice.type());
+        assertNull(invoice.categoryName());
+        var projected = response.upcomingCommitments().get(1);
+        assertEquals(future.getId(), projected.referenceId());
+        assertEquals("RECURRENCE", projected.type());
+        assertEquals("Services", projected.categoryName());
+        var materialized = response.upcomingCommitments().get(2);
+        assertEquals(completed.getId(), materialized.referenceId());
+        assertEquals("RECURRENCE", materialized.type());
+        assertEquals("Housing", materialized.categoryName());
+        assertEquals("2026-10", response.monthlyOverview().referenceMonth());
+        assertEquals(money("350"), response.financialSummary().committedBalance());
+        assertEquals("2027-02", dashboard.getMonthlyOverview(user, LocalDate.of(2027, 2, 15)).getReferenceMonth());
+    }
+
+    @Test
+    void recentTransactionResponsePreservesRowsWithOptionalOrUnavailableCategories() {
+        UUID user = UUID.randomUUID();
+        UUID bank = account(user, FinancialAccountType.BANK, FinancialAccountStatus.ACTIVE, "0");
+        UUID own = category(user, "Food"), system = category(null, "System");
+        UUID foreign = category(UUID.randomUUID(), "Private category");
+        UUID[] categories = {own, system, null, UUID.randomUUID(), foreign};
+        String[] names = {"Food", "System", null, null, null};
+        UUID[] ids = new UUID[categories.length];
+        for (int i = 0; i < categories.length; i++) {
+            ids[i] = transaction(user, bank, categories[i], null, null, null, TransactionType.EXPENSE,
+                    TransactionStatus.POSTED, TransactionPurpose.STANDARD, true, "10", TODAY.minusDays(i), "Purchase").getId();
+        }
+        var response = org.mapstruct.factory.Mappers.getMapper(
+                com.granacerta.modules.dashboard.web.mapper.DashboardWebMapper.class).toResponse(execute(user));
+        assertEquals(categories.length, response.recentTransactions().size());
+        for (int i = 0; i < categories.length; i++) {
+            var recent = response.recentTransactions().get(i);
+            assertEquals(ids[i], recent.transactionId());
+            assertEquals(TODAY.minusDays(i), recent.transactionDate());
+            assertEquals(names[i], recent.categoryName());
+        }
+    }
+
+    @Test
     void dashboardCapturesReferenceDateOnlyOnce() {
         dates.clearInvocations();
         execute(UUID.randomUUID());
@@ -625,7 +685,7 @@ class DashboardIntegrationTest {
 
     private void goal(UUID user, UUID category, String limit, LocalDate start, LocalDate end) {
         GoalEntity g = new GoalEntity(); g.setUserId(user); g.setCategoryId(category); g.setLimitAmount(money(limit));
-        g.setStartDate(start); g.setEndDate(end); g.setStatus("ACTIVE");
+        g.setStartDate(start); g.setEndDate(end); g.setStatus(com.granacerta.modules.goal.domain.enums.GoalStatus.ACTIVE);
         g.setCreatedAt(java.time.LocalDateTime.now()); g.setUpdatedAt(java.time.LocalDateTime.now()); em.persist(g);
     }
 

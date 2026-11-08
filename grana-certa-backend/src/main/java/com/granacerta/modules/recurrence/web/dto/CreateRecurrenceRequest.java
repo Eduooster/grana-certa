@@ -17,5 +17,6 @@ public record CreateRecurrenceRequest(
         @NotNull RecurrenceFrequency frequency,
         @NotNull Integer interval,
         LocalDate endDate,
-        String description
+        String description,
+        @NotNull UUID idempotencyKey
 ) {}

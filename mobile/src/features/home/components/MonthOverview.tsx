@@ -1,24 +1,18 @@
 
-import { Text, View } from "react-native";
+import { Text, View, Pressable } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
+
 import { colors } from "@/constants/colors";
 
-
-export type CategoryGoalProgress = {
-  id: string;
-  categoryName: string;
-  icon: React.ComponentProps<typeof Feather>["name"];
-  spentAmount: number;
-  limitAmount: number;
-  trackedByUser?: boolean;
-};
+import type {
+  MonthlyOverview,
+  HighlightedGoal,
+} from "@/features/home/types/dashboard.types";
 
 type MonthOverviewProps = {
-  monthLabel: string;
-  income: number;
-  expenses: number;
-  goals: CategoryGoalProgress[];
-  onGoalPress?: (goal: CategoryGoalProgress) => void;
+  data: MonthlyOverview;
+  goals: HighlightedGoal[];
+  onGoalPress?: (goal: HighlightedGoal) => void;
   onViewAllGoalsPress?: () => void;
 };
 
@@ -31,49 +25,54 @@ function formatCurrency(value: number) {
   return currencyFormatter.format(value);
 }
 
-function getGoalPercentage(goal: CategoryGoalProgress) {
-  if (goal.limitAmount <= 0) {
-    return goal.spentAmount > 0 ? 100 : 0;
+function formatReferenceMonth(referenceMonth: string): string {
+  const [year, month] = referenceMonth.split("-").map(Number);
+
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12
+  ) {
+    return referenceMonth;
   }
 
-  return (goal.spentAmount / goal.limitAmount) * 100;
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
 function getProgressColor(percentage: number) {
-  if (percentage >= 100) return "#1E3A47";
-  if (percentage >= 80) return "#1E3A47";
+  if (percentage >= 100) return colors.danger;
+  if (percentage >= 80) return colors.warning;
   return colors.primary;
 }
 
 export function MonthOverview({
-  monthLabel,
-  income,
-  expenses,
+  data,
   goals,
   onGoalPress,
   onViewAllGoalsPress,
 }: MonthOverviewProps) {
-  const monthlyResult = income - expenses;
+  const {
+    referenceMonth,
+    totalIncome,
+    totalExpense,
+    monthlyResult,
+  } = data;
 
-  // Prioriza metas próximas ou acima do limite.
-  // Em caso de empate, prioriza as escolhidas pelo usuário.
   const prioritizedGoals = [...goals]
-    .sort((a, b) => {
-      const percentageDifference =
-        getGoalPercentage(b) - getGoalPercentage(a);
-
-      if (percentageDifference !== 0) {
-        return percentageDifference;
-      }
-
-      return Number(b.trackedByUser ?? false) -
-        Number(a.trackedByUser ?? false);
-    })
+    .sort(
+      (a, b) =>
+        b.consumedPercentage - a.consumedPercentage
+    )
     .slice(0, 3);
 
   return (
     <View className="mt-2">
-      
+      {/* Cabeçalho */}
       <View className="mb-3 flex-row items-center">
         <View className="mr-2 h-8 w-8 items-center justify-center rounded-xl bg-appBackground">
           <Feather
@@ -87,8 +86,9 @@ export function MonthOverview({
           <Text className="text-base font-bold tracking-tight text-textPrimary">
             Visão do mês
           </Text>
+
           <Text className="mt-0.5 text-xs capitalize text-textSecondary">
-            {monthLabel}
+            {formatReferenceMonth(referenceMonth)}
           </Text>
         </View>
       </View>
@@ -110,8 +110,9 @@ export function MonthOverview({
               <Feather
                 name="arrow-down-left"
                 size={15}
-                color="#16A34A"
+                color={colors.success}
               />
+
               <Text className="ml-1.5 text-xs text-textSecondary">
                 Receitas
               </Text>
@@ -122,7 +123,7 @@ export function MonthOverview({
               numberOfLines={1}
               adjustsFontSizeToFit
             >
-              {formatCurrency(income)}
+              {formatCurrency(totalIncome)}
             </Text>
           </View>
 
@@ -133,8 +134,9 @@ export function MonthOverview({
               <Feather
                 name="arrow-up-right"
                 size={15}
-                color="#EF4444"
+                color={colors.danger}
               />
+
               <Text className="ml-1.5 text-xs text-textSecondary">
                 Despesas
               </Text>
@@ -145,7 +147,7 @@ export function MonthOverview({
               numberOfLines={1}
               adjustsFontSizeToFit
             >
-              {formatCurrency(expenses)}
+              {formatCurrency(totalExpense)}
             </Text>
           </View>
         </View>
@@ -159,7 +161,10 @@ export function MonthOverview({
           <Text
             className="mt-1 text-xl font-bold tracking-tight"
             style={{
-              color: monthlyResult >= 0 ? "#16A34A" : "#EF4444",
+              color:
+                monthlyResult >= 0
+                  ? colors.success
+                  : colors.danger,
             }}
           >
             {monthlyResult > 0 ? "+" : ""}
@@ -167,9 +172,11 @@ export function MonthOverview({
           </Text>
 
           <Text className="mt-1 text-xs text-textSecondary">
-            {monthlyResult >= 0
+            {monthlyResult > 0
               ? "Suas receitas superam suas despesas."
-              : "Suas despesas superam suas receitas."}
+              : monthlyResult < 0
+                ? "Suas despesas superam suas receitas."
+                : "Suas receitas e despesas estão equilibradas."}
           </Text>
         </View>
 
@@ -182,55 +189,70 @@ export function MonthOverview({
                 size={16}
                 color={colors.primary}
               />
+
               <Text className="ml-2 text-sm font-bold text-textPrimary">
                 Metas em destaque
               </Text>
             </View>
 
             {onViewAllGoalsPress && (
-              <Text
+              <Pressable
                 onPress={onViewAllGoalsPress}
-                className="text-xs font-semibold"
-                style={{ color: colors.primary }}
+                hitSlop={8}
+                accessibilityRole="button"
               >
-                Ver todas
-              </Text>
+                <Text
+                  className="text-xs font-semibold"
+                  style={{ color: colors.primary }}
+                >
+                  Ver todas
+                </Text>
+              </Pressable>
             )}
           </View>
 
           {prioritizedGoals.length > 0 ? (
             <View>
               {prioritizedGoals.map((goal, index) => {
-                const percentage = getGoalPercentage(goal);
-                const progressWidth = Math.min(percentage, 100);
-                const progressColor = getProgressColor(percentage);
+                const percentage = goal.consumedPercentage;
+
+                const progressWidth = Math.max(
+                  0,
+                  Math.min(percentage, 100)
+                );
+
+                const progressColor =
+                  getProgressColor(percentage);
 
                 return (
                   <View
-                    key={goal.id}
-                    className={`${
+                    key={goal.goalId}
+                    className={
                       index > 0
                         ? "mt-4 border-t border-appBorder pt-4"
                         : ""
-                    }`}
+                    }
                   >
                     <View className="flex-row items-center">
                       <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
                         <Feather
-                          name={goal.icon}
+                          name="target"
                           size={18}
                           color={colors.primary}
                         />
                       </View>
 
                       <View className="flex-1">
-                        <Text className="text-sm font-semibold text-textPrimary">
+                        <Text
+                          className="text-sm font-semibold text-textPrimary"
+                          numberOfLines={1}
+                        >
                           {goal.categoryName}
                         </Text>
 
                         <Text className="mt-0.5 text-xs text-textSecondary">
-                          {formatCurrency(goal.spentAmount)} de{" "}
-                          {formatCurrency(goal.limitAmount)}
+                          {formatCurrency(goal.currentAmount)} de{" "}
+                          {formatCurrency(goal.targetAmount)}
                         </Text>
                       </View>
 
@@ -259,13 +281,19 @@ export function MonthOverview({
                     )}
 
                     {onGoalPress && (
-                      <Text
+                      <Pressable
                         onPress={() => onGoalPress(goal)}
-                        className="mt-2 text-xs font-medium"
-                        style={{ color: colors.primary }}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        className="mt-2"
                       >
-                        Ver detalhes
-                      </Text>
+                        <Text
+                          className="text-xs font-medium"
+                          style={{ color: colors.primary }}
+                        >
+                          Ver detalhes
+                        </Text>
+                      </Pressable>
                     )}
                   </View>
                 );
@@ -278,9 +306,11 @@ export function MonthOverview({
                 size={24}
                 color={colors.primary}
               />
+
               <Text className="mt-2 text-sm font-semibold text-textPrimary">
-                Nenhuma meta cadastrada
+                Nenhuma meta em destaque
               </Text>
+
               <Text className="mt-1 text-center text-xs text-textSecondary">
                 Crie uma meta para acompanhar seus gastos por categoria.
               </Text>

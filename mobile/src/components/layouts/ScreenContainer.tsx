@@ -1,7 +1,8 @@
-import { useBottomTabBarHeight } from 'expo-router/tabs';
+
 import React from 'react';
 import { ScrollView, View, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Edge } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 
 interface ScreenContainerProps {
@@ -9,6 +10,7 @@ interface ScreenContainerProps {
   scrollable?: boolean;
   backgroundColor?: string;
   flowBackground?: boolean;
+  safeAreaEdges?: Edge[];
 }
 
 export function ScreenContainer({
@@ -16,65 +18,61 @@ export function ScreenContainer({
   scrollable = true,
   backgroundColor = colors.background,
   flowBackground = false,
+  safeAreaEdges = ['top', 'left', 'right'],
 }: ScreenContainerProps) {
-  let tabBarHeight = 0;
-
-  try {
-    tabBarHeight = useBottomTabBarHeight();
-  } catch (error) {
-    tabBarHeight = 0;
-  }
-
-  const paddingBottom = tabBarHeight > 0 ? tabBarHeight + 24 : 24;
   const paddingHorizontal = 24;
   const paddingTop = 32;
 
-  if (scrollable) {
-    return (
-      
-<SafeAreaView
-  style={[styles.container, { backgroundColor }]}
-  edges={['top', 'left', 'right', 'bottom']}
->
-  {flowBackground && (
+  const background = flowBackground ? (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Text style={styles.currencyMark}>$</Text>
+
       <Text style={[styles.currencyMark, styles.currencyMarkLower]}>
         R$
       </Text>
+
       <View style={styles.flowLineOne} />
       <View style={styles.flowLineTwo} />
       <View style={styles.flowLineThree} />
       <View style={styles.flowLineFour} />
     </View>
-  )}
-
-  <ScrollView
-    style={{ flex: 1 }}
-    showsVerticalScrollIndicator={false}
-    keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{
-      flexGrow: 1,
-      paddingBottom: 32,
-      paddingHorizontal,
-      paddingTop,
-      gap: 20,
-    }}
-  >
-    {children}
-  </ScrollView>
-</SafeAreaView>
-
-    );
-  }
+  ) : null;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor }]} edges={['top', 'left', 'right']}>
-      <View style={{ flex: 1, paddingBottom, paddingHorizontal }}>{children}</View>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor }]}
+      edges={safeAreaEdges}
+    >
+      {background}
+
+      {scrollable ? (
+        <ScrollView
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal,
+            paddingTop,
+            paddingBottom: 12,
+            gap: 20,
+          }}
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View
+          style={{
+            flex: 1,
+            paddingHorizontal,
+          }}
+        >
+          {children}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,

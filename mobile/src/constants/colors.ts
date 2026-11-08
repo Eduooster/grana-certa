@@ -11,7 +11,7 @@ export const colors = {
   
   text: "#0F171A", 
 
-  cardSecondary: "#52626B",
+  cardSecondary: "#B0BEC5",
   
   // Cinza médio azulado para datas, categorias e legendas
   textSecondary: "#52626B", 

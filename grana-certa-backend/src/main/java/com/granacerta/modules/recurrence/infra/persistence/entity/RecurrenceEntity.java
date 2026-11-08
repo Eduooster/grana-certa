@@ -3,6 +3,7 @@ package com.granacerta.modules.recurrence.infra.persistence.entity;
 
 
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceFrequency;
+import com.granacerta.modules.recurrence.domain.enums.RecurrenceCreationMode;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceStatus;
 import com.granacerta.modules.transaction.domain.enums.TransactionType;
 import jakarta.persistence.*;
@@ -12,6 +13,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.AccessLevel;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -21,13 +23,25 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "grana_certa_recurrence")
+@Table(name = "grana_certa_recurrence", uniqueConstraints = @UniqueConstraint(
+        name = "uk_recurrence_user_idempotency_key",
+        columnNames = {"user_id", "idempotency_key"}
+))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class RecurrenceEntity {
+
+    @Setter(AccessLevel.NONE)
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
+
+    @Setter(AccessLevel.NONE)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "creation_mode", length = 30, updatable = false)
+    private RecurrenceCreationMode creationMode;
 
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

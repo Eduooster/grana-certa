@@ -9,6 +9,7 @@ import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurr
 import com.granacerta.modules.recurrence.application.usecase.create.CreateRecurrenceUseCase;
 import com.granacerta.modules.recurrence.domain.entity.Recurrence;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceFrequency;
+import com.granacerta.modules.recurrence.domain.enums.RecurrenceCreationMode;
 import com.granacerta.modules.recurrence.domain.enums.RecurrenceStatus;
 import com.granacerta.modules.recurrence.domain.repository.RecurrenceRepository;
 import com.granacerta.modules.recurrence.web.controller.RecurrenceController;
@@ -57,7 +58,7 @@ class RecurrenceEndpointsTest {
         var categories = mock(CategoryRepository.class);
         var account = FinancialAccount.createDefaultWallet(owner);
         account.setId(accountId);
-        when(accounts.findByIdAndUserIdAndActiveTrue(accountId, owner, FinancialAccountStatus.ACTIVE))
+        when(accounts.findByIdAndUserIdAndStatusForUpdate(accountId, owner, FinancialAccountStatus.ACTIVE))
                 .thenReturn(Optional.of(account));
         when(repository.save(any())).thenAnswer(invocation -> {
             Recurrence recurrence = invocation.getArgument(0);
@@ -81,13 +82,14 @@ class RecurrenceEndpointsTest {
                 .build();
         validBody = "{\"accountId\":\"" + accountId + "\",\"type\":\"EXPENSE\",\"amount\":10,"
                 + "\"startDate\":\"2026-11-02\",\"frequency\":\"MONTHLY\",\"interval\":1,"
-                + "\"description\":\"Recurring\"}";
+                + "\"idempotencyKey\":\"" + UUID.randomUUID() + "\",\"description\":\"Recurring\"}";
     }
 
     private Recurrence stored(RecurrenceStatus status) {
         var recurrence = Recurrence.create(new CreateRecurrenceCommand(owner, accountId, null,
                 TransactionType.EXPENSE, BigDecimal.TEN, "Recurring",
-                RecurrenceFrequency.MONTHLY, 1, LocalDate.of(2026, 11, 2), null));
+                RecurrenceFrequency.MONTHLY, 1, LocalDate.of(2026, 11, 2), null,
+                UUID.randomUUID(), RecurrenceCreationMode.STANDALONE));
         recurrence.setId(recurrenceId);
         recurrence.setStatus(status);
         when(repository.findByIdAndUserId(recurrenceId, owner)).thenReturn(Optional.of(recurrence));

@@ -1,11 +1,11 @@
-import { ScreenContainer } from "@/app/components/layouts/ScreenContainer";
-import { ScreenHeader } from "@/app/components/ScreenHeader";
-import { Ionicons } from "@expo/vector-icons";
+import { ScreenContainer } from "@/components/layouts/ScreenContainer";
 import { useRouter } from "expo-router";
-import { View, Pressable, StyleSheet, Text } from "react-native";
+import { View, Pressable, Text, Alert } from "react-native";
 
 import { colors } from "@/constants/colors";
-import { Feather } from "@expo/vector-icons";
+import { EvilIcons, Feather, Ionicons } from "@expo/vector-icons";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { ScreenHeader } from "@/components/ScreenHeader";
 
 
 
@@ -19,15 +19,22 @@ const cardShadow = {
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { logout } = useAuth();
+
+async function handleLogout() {
+  try {
+    await logout();
+  } catch (error) {
+    Alert.alert(
+      'Erro',
+      'Não foi possível encerrar a sessão.'
+    );
+  }
+}
 
   return (
     <ScreenContainer>
-      <View className="mb-6 flex-row items-center justify-between">
-        <Text className="text-2xl font-extrabold" style={{ color: colors.text }}>
-          Perfil
-        </Text>
-        
-      </View>
+       <ScreenHeader title="Perfil" />
 
       <View 
         className="mb-6 flex-row items-center rounded-[24px] p-5 bg-appSurface"
@@ -57,7 +64,10 @@ export default function ProfileScreen() {
           Gerenciamento
         </Text>
         <View className="overflow-hidden rounded-[24px] bg-appSurface" style={cardShadow}>
-          <Pressable className="flex-row items-center justify-between p-4 border-b border-appBorder">
+          <Pressable
+            onPress={() => router.push("/accounts")}
+            className="flex-row items-center justify-between p-4 border-b border-appBorder"
+          >
             <View className="flex-row items-center gap-3">
               <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
                 <Feather name="link" size={18} color={colors.primary} />
@@ -73,6 +83,19 @@ export default function ProfileScreen() {
                 <Feather name="shield" size={18} color={colors.primary} />
               </View>
               <Text className="text-sm font-bold text-textPrimary">Segurança e Senha</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push("/categories")}
+            className="flex-row items-center justify-between p-4 border-b border-appBorder"
+          >
+            <View className="flex-row items-center gap-3">
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-appBackground">
+                <Ionicons name="pricetag-outline" size={18} color={colors.primary} />
+              </View>
+              <Text className="text-sm font-bold text-textPrimary">Categorias</Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.textSecondary} />
           </Pressable>
@@ -111,9 +134,17 @@ export default function ProfileScreen() {
           className="flex-row items-center justify-center rounded-[20px] p-4 bg-appBackground"
         >
           <Feather name="log-out" size={18} color={colors.danger} />
-          <Text className="ml-2 text-sm font-bold" style={{ color: colors.danger }}>
-            Encerrar sessão
-          </Text>
+          <Pressable
+  onPress={handleLogout}
+  className="flex-row items-center py-4"
+>
+  <Text
+    className="ml-2 text-sm font-bold"
+    style={{ color: colors.danger }}
+  >
+    Encerrar sessão
+  </Text>
+</Pressable>
         </Pressable>
       </View>
     </ScreenContainer>

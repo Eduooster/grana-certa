@@ -15,6 +15,8 @@ public interface RecurrenceCommitmentProjection {
 
     String getDescription();
 
+    String getCategoryName();
+
     LocalDate getStartDate();
 
     LocalDate getEndDate();

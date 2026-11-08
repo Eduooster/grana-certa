@@ -45,6 +45,7 @@ public class GetGoalProgressUseCase {
 
         return new GoalProgressResult(
                 goal.getId(),
+                goal.getCategoryId(),
                 goal.getLimitAmount(),
                 spentAmount,
                 remainingAmount,

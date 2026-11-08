@@ -8,6 +8,7 @@ import com.granacerta.modules.recurrence.application.usecase.cancel.CancelRecurr
 import com.granacerta.modules.recurrence.application.usecase.list.ListAllRecurrencesUseCase;
 import com.granacerta.modules.recurrence.application.usecase.list.RecurrenceResult;
 import com.granacerta.modules.recurrence.web.dto.CreateRecurrenceRequest;
+import com.granacerta.modules.recurrence.web.dto.CreateRecurrenceResponse;
 import com.granacerta.modules.recurrence.web.dto.RecurrenceResponse;
 import com.granacerta.modules.recurrence.web.mapper.RecurrenceMapper;
 import com.granacerta.security.userDetails.CustomUserDetails;
@@ -22,7 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/recurrence")
+@RequestMapping("/api/v1/recurrences")
 @RequiredArgsConstructor
 public class RecurrenceController {
     private final CreateRecurrenceUseCase
@@ -33,7 +34,7 @@ public class RecurrenceController {
     private final RecurrenceMapper recurrenceMapper;
 
     @PostMapping
-    public ResponseEntity<Void> create(
+    public ResponseEntity<CreateRecurrenceResponse> create(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody CreateRecurrenceRequest request
     ) {
@@ -46,11 +47,12 @@ public class RecurrenceController {
         CreateRecurrenceResult result =
                 createRecurrenceUseCase.execute(command);
 
-
+        CreateRecurrenceResponse response =
+                recurrenceMapper.toResponse(result);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .build();
+                .body(response);
     }
 
 
