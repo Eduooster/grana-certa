@@ -1,79 +1,101 @@
-# GranaCerta
+# Grana-Certa
 
-> Um aplicativo de gestão financeira pessoal focado em ajudar você a entender sua situação financeira e tomar decisões antes de gastar.
+O Grana-Certa é um aplicativo de finanças pessoais para acompanhar dinheiro contabilizado, compromissos conhecidos e o impacto de um gasto **antes de realizá-lo**. É um projeto pessoal de portfólio, com backend Java e aplicativo React Native/Expo.
 
-## Sobre o projeto
+Olhar apenas o saldo pode esconder despesas que ainda vão vencer. A proposta é combinar dinheiro entrando, dinheiro saindo e dinheiro comprometido, mantendo clara a diferença entre registro financeiro e projeção.
 
-O **GranaCerta** é um aplicativo mobile de gestão financeira pessoal desenvolvido para ajudar o usuário a ter uma visão mais clara do seu dinheiro e, principalmente, entender o impacto de uma nova despesa antes de realizá-la.
+## Como interpreta dinheiro
 
-A proposta não é apenas registrar quanto dinheiro entra e quanto sai. O objetivo é responder uma pergunta mais importante:
+O **saldo atual** reúne contas bancárias e carteiras consideradas; limite de cartão não é dinheiro disponível. O **comprometido** representa obrigações elegíveis até o horizonte. O **estimado** desconta esses compromissos do saldo atual, sem adicionar receitas futuras nem descontar a reserva de segurança.
 
-> **"Eu realmente posso gastar esse dinheiro?"**
+Em outra leitura, o fluxo projetado também considera receitas esperadas e a ordem dos eventos. O Planning permite perguntar: “se eu gastar este valor agora, qual será o menor saldo previsto?”. Simular não registra nem agenda uma compra.
 
-Na prática, muitas pessoas olham apenas para o saldo disponível na conta e consideram esse valor como dinheiro livre para gastar. O problema é que esse saldo pode não considerar compromissos futuros, como contas, boletos, faturas de cartão e outras despesas já previstas.
+A janela vai de hoje até hoje +30 dias, incluindo ambas as datas. Obrigações posteriores ficam fora até entrarem no período. Os resultados dependem das informações conhecidas e não garantem dinheiro livre para gastar. Veja a [projeção financeira](grana-certa-backend/docs/financial-projection.md).
 
-O GranaCerta busca tornar essa situação mais clara, mostrando o impacto das decisões financeiras antes que elas aconteçam.
+## Funcionalidades do MVP manual
 
-## O problema
+- Cadastro/login, sessão autenticada e identificação do usuário.
+- Contas BANK/WALLET/CREDIT, receitas/despesas, transferências e categorias.
+- Recorrências separadas de suas ocorrências pendentes, com confirmação manual e gestão da regra.
+- Cartões, consulta de faturas e pagamento integral.
+- Orçamentos por categoria/período e perfil financeiro com reserva de segurança.
+- Home com resumo financeiro e fluxo cronológico; Planning com simulação de gasto e avaliação de margem.
 
-Controlar as próprias finanças não significa apenas acompanhar o saldo bancário.
+## Demonstração
 
-Uma pessoa pode ter R$ 2.000 disponíveis hoje e, ainda assim, não ter R$ 2.000 realmente livres para gastar.
+As imagens serão incluídas a partir de execuções reais. Espaços editoriais previstos:
 
-Contas futuras, parcelas, faturas e outras obrigações financeiras reduzem o dinheiro que estará efetivamente disponível nos próximos dias ou semanas.
+| Tela | O que mostrar |
+| --- | --- |
+| Home | Saldo, compromissos e período da projeção |
+| Planejamento | Impacto de gasto hipotético e menor saldo |
+| Movimentações | Registros contabilizados e pendentes |
+| Fatura | Consulta e jornada de pagamento integral |
 
-Isso cria um problema comum:
+O [roteiro local](grana-certa-backend/docs/local-manual-demo.md) permite explorar essas jornadas. Não há screenshots fictícias nem imagens ainda inexistentes vinculadas nesta página.
 
-**o usuário toma decisões com base no dinheiro que possui agora, em vez de considerar o dinheiro que continuará disponível depois de cumprir seus compromissos.**
+## Arquitetura e stack
 
-O resultado pode ser:
+O backend é um **monólito modular inspirado em Clean Architecture**, com módulos de domínio, casos de uso, gateways/repositories e adapters. O padrão Command → UseCase → Result separa aplicação e transporte HTTP nos fluxos que o adotam. A organização é pragmática, sem isolamento absoluto de camadas. O aplicativo organiza telas, hooks e serviços por features.
 
-- Gastos acima do que o orçamento permite;
-- Falta de previsibilidade financeira;
-- Dependência de crédito para cobrir despesas;
-- Surpresas ao chegar a fatura do cartão;
-- Dificuldade para saber quanto dinheiro está realmente disponível.
+| Área | Tecnologias principais |
+| --- | --- |
+| Backend | Java 21, Spring Boot, Spring Security/JWT, Spring Data JPA/Hibernate, Bean Validation, MapStruct, Maven |
+| Dados | PostgreSQL, Flyway; H2 explícito para desenvolvimento/testes |
+| App | React Native, Expo, Expo Router, TypeScript, NativeWind e Axios |
+| Testes | JUnit, Mockito, Spring, Testcontainers/PostgreSQL; Node test e harness TypeScript no frontend |
+| Integração complementar | Pluggy/Open Finance e RabbitMQ para o caminho externo, em evolução |
 
-## A proposta
+Detalhes em [arquitetura](grana-certa-backend/docs/architecture.md) e [domínio](grana-certa-backend/docs/domain.md).
 
-O GranaCerta foi pensado para transformar o controle financeiro em um processo mais orientado à decisão.
+## Decisões de engenharia
 
-Em vez de simplesmente mostrar:
+- Motor cronológico compartilhado entre Dashboard e Planning, com mínimo conservador e tratamento de compromissos vencidos.
+- Transações, locks pessimistas e idempotência em operações específicas, para evitar efeitos financeiros repetidos.
+- Recorrência como regra separada da movimentação materializada, com deduplicação e processamento limitado por chamada.
+- Ownership verificado para recursos financeiros, sem acesso automático a terceiros por possuir role ADMIN.
+- Leituras financeiras consistentes e testes PostgreSQL de integração, concorrência, rollback e migrations.
 
-> **Saldo: R$ 2.000**
+## Executando localmente
 
-a aplicação busca ajudar o usuário a entender:
+Pré-requisitos: JDK 21, Node 22/npm e PostgreSQL próprio. Docker é necessário para integrações Testcontainers; pode fornecer o banco local, mas ainda não existe uma stack compose completa de API, banco e app.
 
-> **"Se eu gastar R$ 500 agora, como isso afeta minha situação financeira?"**
+Na pasta `grana-certa-backend`, forneça `DB_URL` no formato JDBC PostgreSQL, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` ao processo. O segredo JWT precisa de pelo menos 32 bytes UTF-8. Não há carregamento automático de `.env` no backend.
 
-A partir dessa ideia, o aplicativo trabalha com uma visão mais ampla do orçamento, considerando compromissos financeiros futuros e permitindo que o usuário avalie o impacto de novos gastos.
+Para a jornada manual, com as variáveis já configuradas, em PowerShell:
 
-## Funcionalidades
+```powershell
+cd grana-certa-backend
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.arguments=--integration.pluggy.enabled=false --spring.autoconfigure.exclude=org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration'
+```
 
-### Controle financeiro
+Em outro terminal, a partir da raiz comum:
 
-- Acompanhamento da situação financeira;
-- Visualização de receitas e despesas;
-- Organização dos compromissos financeiros;
-- Acompanhamento do orçamento.
+```powershell
+cd mobile
+npm ci
+$env:EXPO_PUBLIC_API_URL = 'http://localhost:8080'
+npm run web -- --port 8081
+```
 
-### Antes de gastar
+`EXPO_PUBLIC_API_URL` não inclui `/api/v1`; o cliente acrescenta esse prefixo. Para dispositivo físico, localhost é o próprio dispositivo: use o endereço acessível da máquina da API e configure rede/origem conforme o ambiente. Os comandos descrevem o setup atual; não representam instalação limpa reexecutada nesta rodada documental.
 
-Uma das principais funcionalidades do GranaCerta.
+O [README do backend](grana-certa-backend/README.md) e o [guia local](grana-certa-backend/docs/local-manual-demo.md) detalham banco, profiles, migrations e opções de execução. Swagger local: [interface da API](http://localhost:8080/swagger-ui/index.html).
 
-O usuário informa uma despesa que pretende realizar e pode visualizar o impacto desse gasto em seu orçamento.
+## Testes e documentação
 
-A ideia é transformar uma decisão impulsiva em uma decisão baseada em informação.
+No backend, `./mvnw test` executa os testes padrão; `./mvnw verify` inclui integrações PostgreSQL via Failsafe e requer Docker. No Windows, use `mvnw.cmd`. Há testes unitários, de persistência, segurança, concorrência e rollback; não se usa uma contagem histórica como garantia de qualidade atual.
 
-### Visão do orçamento
+No frontend, um exemplo focado é `node --test src/features/home/__tests__/projection.test.cjs`, executado em `mobile`. Typecheck: `npx tsc --noEmit`; lint: `npm run lint`. Veja o [guia de testes backend](grana-certa-backend/src/test/README.md).
 
-O aplicativo apresenta uma visão consolidada da situação financeira do usuário, permitindo identificar quanto dinheiro está comprometido e quanto permanece disponível.
+| Documento | Conteúdo |
+| --- | --- |
+| [Arquitetura](grana-certa-backend/docs/architecture.md) | Camadas, fluxos e persistência |
+| [Domínio](grana-certa-backend/docs/domain.md) | Entidades, relações e invariantes |
+| [Projeção financeira](grana-certa-backend/docs/financial-projection.md) | Indicadores, horizonte e simulação |
+| [Segurança](grana-certa-backend/docs/security.md) | Autenticação, ownership e limites |
+| [Histórico técnico](grana-certa-backend/docs/internal/README.md) | Auditorias, assessments e decisões datadas |
 
-### Projeção financeira
+## Status
 
-Visualização da evolução financeira considerando os compromissos já conhecidos e os gastos planejados.
-
-> **Nota:** Aplicativo em desenvolvimento.
-
-
-
+O MVP manual está implementado. Open Finance é complementar e continua em evolução; não há declaração de integração bancária completa ou homologação pública. Reports e notificações não são apresentados como jornadas completas. Deployment, CI/CD, cloud e observabilidade operacional serão etapas posteriores. O Dockerfile da API e o compose parcial existente não equivalem a uma infraestrutura de produção validada.
